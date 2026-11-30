@@ -398,7 +398,6 @@ export default function Homepage() {
           
 
           <div className={styles.actionGroup}>
-            <Link to="/apply" style={{ color: "#fff", fontWeight: 700, marginRight: "1rem" }}>Apply online</Link>
             <SpecularButton
               size="sm"
               radius={999}
