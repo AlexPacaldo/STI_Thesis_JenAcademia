@@ -139,7 +139,8 @@ import {
   parseTeacherResume,
   RESUME_MIME_TYPES,
 } from "./teacherResumeParser.js";
-import { deriveMatchInsights, mergeInsights } from "./matchInsights.js";
+import { mergeInsights } from "./matchInsights.js";
+import { suggestTrialScores, MAX_TRIAL_NOTES_LENGTH } from "./trialEvaluation.js";
 
 dotenv.config();
 
@@ -6179,21 +6180,20 @@ app.post("/api/admin/teacher-fit-check", requireAdminSession, async (req, res) =
   }
 });
 
+app.post('/api/admin/trial-evaluation', requireAdminSession, limitMatchInsights, async (req, res) => {
+  const notes = req.body?.trialNotes;
+  if (typeof notes !== 'string' || !notes.trim() || notes.length > MAX_TRIAL_NOTES_LENGTH) return res.status(400).json({ message: 'Enter trial notes of up to 4,000 characters.' });
+  try { res.json({ scores: await suggestTrialScores(notes) }); }
+  catch (err) { console.error('Trial assessment failed:', err.message); res.status(503).json({ message: 'Could not suggest scores. Try again or use manual scoring.' }); }
+});
+
 app.post("/api/admin/recommend-teacher", requireAdminSession, limitMatchInsights, async (req, res) => {
   try {
-    const { criteria, trialNotes, courseId, courseName, proficiencyLevel, teacherId, preferredSchedule, studentBirthDate } = req.body || {};
-
-    // Read the trial notes for extra criteria, and pass the promise down rather
-    // than the answer. recommendTeacher ranks the teachers alongside this call
-    // instead of after it, so a Gemini failure here costs the suggestions and
-    // nothing else - the rules are still doing the ranking either way.
-    const insightsPromise = deriveMatchInsights({ trialNotes, criteria });
+    const { criteria, courseId, courseName, proficiencyLevel, teacherId, preferredSchedule, studentBirthDate } = req.body || {};
 
     const recommendation = await recommendTeacher({
       criteria,
-      insightsPromise,
-      baselineCriteria: criteria,
-      trialNotes,
+      trialNotes: "",
       courseId,
       courseName,
       proficiencyLevel,
@@ -6204,45 +6204,12 @@ app.post("/api/admin/recommend-teacher", requireAdminSession, limitMatchInsights
       honourPreferredTeacher: Boolean(teacherId),
     });
 
-    // recommendTeacher awaited this to apply the insights, so it has already
-    // settled and reading it here costs no further round trip.
-    const insights = await insightsPromise;
-
-    const applied = Object.keys(insights.added || {}).length > 0;
-    const pickedId = recommendation.teacher ? String(recommendation.teacher.user_id) : null;
-    const aiInsights = {
-      applied,
-      // Reported even when nothing was added, so the admin can tell a quiet AI
-      // apart from a broken one instead of reading silence as no signal.
-      unavailable: Boolean(insights.unavailable),
-      reason: insights.reason || "",
-      added: insights.added || {},
-      changedTopPick:
-        applied && Boolean(recommendation.baselineTeacherId) && pickedId !== recommendation.baselineTeacherId,
-    };
-
-    // Logged so that over real trials we can see whether the suggestions help or
-    // only add noise. That evidence is what any later decision about letting the
-    // model rank at all would rest on.
-    if (applied) {
-      console.log(
-        "[match-insights]",
-        JSON.stringify({
-          added: insights.added,
-          topPick: pickedId,
-          rulesOnlyPick: recommendation.baselineTeacherId || null,
-          changedTopPick: aiInsights.changedTopPick,
-        })
-      );
-    }
-
     res.json({
       teacher: recommendation.teacher,
       rankedTeachers: recommendation.rankedTeachers,
       overBalanceTeachers: recommendation.overBalanceTeachers,
       usedLeastLoadedFallback: recommendation.usedLeastLoadedFallback,
       criteria: recommendation.criteria,
-      aiInsights,
       noTeacherReason: recommendation.noTeacherReason || "",
       preferredScheduleEvaluated: recommendation.preferredScheduleEvaluated,
       availabilityConflict: recommendation.availabilityConflict,
@@ -6492,7 +6459,7 @@ app.post("/api/admin/users", requireAdminSession, async (req, res) => {
       const proficiencyLevel = studentLevelEvaluation.level;
       const recommendation = await recommendTeacher({
         criteria: aiCriteria,
-        trialNotes,
+        trialNotes: "",
         courseId,
         proficiencyLevel,
         // The admin typed the birthday two dozen lines above and it is what decides

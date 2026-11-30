@@ -19,7 +19,6 @@ import {
   CRITERIA_EMPTY_MESSAGES,
   filterOptionsForCourses,
   pruneSelectionToCourses,
-  STUDENT_CRITERIA_OPTIONS,
   TEACHER_CRITERIA_HINTS,
   TEACHER_CRITERIA_OPTIONS,
   createEmptyPreferredSchedule,
@@ -178,30 +177,6 @@ const COUNTRY_OPTIONS = [
   "United States",
   "Vietnam",
 ];
-
-// Presentation for the trial-notes AI suggestions. The backend returns the same
-// slugs the chips store, so both the field and the value are looked up here
-// rather than showing the admin a raw vocabulary word.
-const INSIGHT_FIELD_LABELS = {
-  learningGoal: "Learning goal",
-  focusArea: "Focus area",
-  learningStyle: "Learning style",
-  pace: "Pace",
-};
-
-const INSIGHT_REASON_LABELS = {
-  "not-configured": "AI is not configured on the server",
-  "bad-key": "the AI rejected the API key",
-  "rate-limited": "the AI rate limit was reached",
-  "timed-out": "the AI took too long",
-  unavailable: "the AI could not be reached",
-};
-
-
-function criteriaLabelFor(field, value) {
-  const option = (STUDENT_CRITERIA_OPTIONS?.[field] || []).find((entry) => entry[0] === value);
-  return option ? option[1] : value;
-}
 
 // Helper to safely parse date strings
 const parseDate = (dateString) => {
@@ -454,6 +429,7 @@ export default function AdminDashboard() {
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [requests, setRequests] = useState([]); // reschedule requests
+  const assessmentRequestRef = useRef(0);
   const [applications, setApplications] = useState([]);
   const [applicationId, setApplicationId] = useState(null);
   async function loadApplications() {
@@ -467,6 +443,9 @@ export default function AdminDashboard() {
   }
   function reviewApplication(application) {
     const p = application.payload;
+    assessmentRequestRef.current += 1;
+    setAssessmentLoading(false);
+    setAssessmentMode('manual');
     setApplicationId({ id: application.id, role: application.role, email: application.payload.email });
     setAiRecommendation(null);
     if (application.role === 'teacher') {
@@ -543,6 +522,8 @@ export default function AdminDashboard() {
     password: "",
   });
   const [showLevelHelp, setShowLevelHelp] = useState(false);
+  const [assessmentMode, setAssessmentMode] = useState('manual');
+  const [assessmentLoading, setAssessmentLoading] = useState(false);
   const [courses, setCourses] = useState([]);
   const [teacherCourses, setTeacherCourses] = useState([]);
   const [teacherCourseDrafts, setTeacherCourseDrafts] = useState({});
@@ -1442,15 +1423,14 @@ export default function AdminDashboard() {
     ));
     // The level is computed from the 5 scores, so it only counts as an input
     // once every criterion has been scored.
-    if (!sForm.trialNotes.trim() && !hasCriteria && !computedLevel) {
-      notify("Please add trial notes, score the level evaluation, or choose matching criteria before analyzing.", "error");
+    if (!hasCriteria && !computedLevel) {
+      notify("Please complete the level evaluation or provide matching criteria before analyzing.", "error");
       return;
     }
 
     setAiLoading(true);
     try {
       const r = await axios.post(`${API}/api/admin/recommend-teacher`, {
-        trialNotes: sForm.trialNotes,
         criteria: studentCriteriaWithCustom(sForm.aiCriteria),
         courseId: sForm.courseId,
         courseName: courses.find((course) => String(course.course_id) === String(sForm.courseId))?.course_name || "",
@@ -1483,27 +1463,9 @@ export default function AdminDashboard() {
         return;
       }
 
-      // The AI's suggestions were merged into the criteria before scoring, so the
-      // ranking above is the product of them. Tick them here as well: the form
-      // then shows exactly what produced the recommendation, and what gets saved
-      // with the student explains it later.
-      //
-      // The admin still owns this. Unticking goes through the normal chip handler,
-      // which clears the recommendation so it has to be run again - which is the
-      // honest outcome, since the criteria no longer match what was scored.
-      const suggested = r.data?.aiInsights?.added || {};
-      const suggestedFields = Object.keys(suggested);
-
       setSForm((prev) => ({
         ...prev,
         teacherId: teacher.user_id,
-        aiCriteria: suggestedFields.reduce(
-          (criteria, field) => ({
-            ...criteria,
-            [field]: [...new Set([...(criteria?.[field] || []), ...(suggested[field] || [])])],
-          }),
-          prev.aiCriteria || {}
-        ),
       }));
       setAiRecommendation(r.data);
       notify(`AI matched ${teacher.first_name} ${teacher.last_name}.`, "success");
@@ -1513,6 +1475,20 @@ export default function AdminDashboard() {
     } finally {
       setAiLoading(false);
     }
+  }
+
+  async function suggestAssessment() {
+    if (!sForm.trialNotes.trim()) { notify('Enter trial class notes before suggesting scores.', 'error'); return; }
+    const requestId = ++assessmentRequestRef.current;
+    setAssessmentLoading(true);
+    try {
+      const response = await axios.post(`${API}/api/admin/trial-evaluation`, { trialNotes: sForm.trialNotes });
+      if (requestId !== assessmentRequestRef.current) return;
+      setSForm(prev => ({ ...prev, levelScores: response.data.scores }));
+      setAiRecommendation(null);
+      notify('Review the suggested scores and fill in any missing criteria.', 'success');
+    } catch (error) { if (requestId === assessmentRequestRef.current) notify(error?.response?.data?.message || 'Could not suggest scores. Try again or use manual scoring.', 'error'); }
+    finally { if (requestId === assessmentRequestRef.current) setAssessmentLoading(false); }
   }
 
   // ---- actions: archive ----
@@ -3337,12 +3313,14 @@ export default function AdminDashboard() {
                   <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#333" }}>Trial Class Notes</label>
                   <textarea
                     value={sForm.trialNotes}
+                    maxLength={4000}
+                    disabled={assessmentLoading}
                     onChange={(e)=>{
-                      setSForm({...sForm, trialNotes:e.target.value});
+                      setSForm({...sForm, trialNotes:e.target.value, ...(assessmentMode === 'automatic' ? { levelScores: createEmptyLevelScores() } : {})});
                       setAiRecommendation(null);
                     }}
                     rows={5}
-                    placeholder="Describe the student's performance, strengths, weaknesses, communication style, learning pace, and any specific areas of focus identified during the trial class..."
+                    placeholder="Example: The student speaks clearly but sometimes pauses. They explain the main idea of a short passage, organize answers with some guidance, make occasional grammar errors, and use familiar words accurately but with limited variety."
                     style={{
                       width: "100%",
                       padding: "12px",
@@ -3362,8 +3340,14 @@ export default function AdminDashboard() {
                   <h3 style={{ margin: "0", fontSize: "1.1em", color: "#333", fontWeight: "600" }}>Trial Class Assessment</h3>
                 </div>
                 <p style={{ margin: "0 0 12px 0", fontSize: "0.9em", color: "#666", lineHeight: "1.5" }}>
-                  Score the student on the 5 level evaluation criteria below - the proficiency level is computed from those scores, so you no longer pick a level by hand. The matcher uses the learning preferences and class time submitted in the application. The AI matcher will prioritize teachers below 2 active students, then choose the least-loaded teacher if everyone already has 2 or more.
+                  Choose how to score the five criteria. The proficiency level is computed from the scores. The matcher uses that level and the preferences submitted in the application.
                 </p>
+                <fieldset style={{border: 0, padding: 0, margin: '0 0 16px'}} disabled={assessmentLoading}>
+                  <legend style={{fontWeight: 600, marginBottom: 8}}>Assessment mode</legend>
+                  <label style={{marginRight: 20}}><input type="radio" name="assessment-mode" checked={assessmentMode === 'manual'} onChange={() => setAssessmentMode('manual')} /> Manual</label>
+                  <label><input type="radio" name="assessment-mode" checked={assessmentMode === 'automatic'} onChange={() => { setAssessmentMode('automatic'); setSForm(prev => ({...prev, levelScores: createEmptyLevelScores()})); setAiRecommendation(null); }} /> Automatic from trial notes</label>
+                </fieldset>
+                {assessmentMode === 'automatic' && <div style={{marginBottom: 16}}><p>Suggest scores from the notes, then review and correct them. Criteria without enough evidence remain unscored.</p><button type="button" className={styles.primary} disabled={assessmentLoading || !sForm.trialNotes.trim()} onClick={suggestAssessment}>{assessmentLoading ? 'Reading notes...' : 'Suggest scores from notes'}</button></div>}
                 <div className={styles.levelEvaluation}>
                   <div className={styles.levelEvaluationHead}>
                     <h4 className={styles.levelEvaluationTitle}>Level Evaluation</h4>
@@ -3424,6 +3408,7 @@ export default function AdminDashboard() {
                                 >
                                   <input
                                     type="radio"
+                                    disabled={assessmentLoading}
                                     name={`level-score-${criterion.key}`}
                                     value={score}
                                     checked={isActive}
@@ -3467,7 +3452,7 @@ export default function AdminDashboard() {
                       type="button"
                       className={styles.primary}
                       onClick={analyzeStudentMatch}
-                      disabled={aiLoading}
+                      disabled={aiLoading || assessmentLoading}
                     >
                       {aiLoading ? "Analyzing..." : "Analyze with AI"}
                     </button>
@@ -3631,36 +3616,6 @@ export default function AdminDashboard() {
                           available teachers rather than a strong match.
                         </div>
                       )}
-                      {aiRecommendation.aiInsights?.applied && (
-                        <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px solid #e0e0e0" }}>
-                          <div>
-                            AI added these criteria from the trial notes to the submitted preferences for this recommendation.
-                          </div>
-                          <ul style={{ margin: "6px 0", paddingLeft: "18px" }}>
-                            {Object.entries(aiRecommendation.aiInsights.added).map(([field, values]) => (
-                              <li key={field}>
-                                <strong>{INSIGHT_FIELD_LABELS[field] || field}</strong>:{" "}
-                                {values.map((value) => criteriaLabelFor(field, value)).join(", ")}
-                              </li>
-                            ))}
-                          </ul>
-                          {aiRecommendation.aiInsights.changedTopPick && (
-                            <div>This changed which teacher is recommended - worth a look.</div>
-                          )}
-
-                        </div>
-                      )}
-                      {aiRecommendation.aiInsights?.unavailable && (
-                        <div style={{ marginTop: "10px" }}>
-                          AI unavailable ({INSIGHT_REASON_LABELS[aiRecommendation.aiInsights.reason] || "unknown reason"}).
-                          Ranked on the submitted criteria only.
-                        </div>
-                      )}
-                      {aiRecommendation.aiInsights && !aiRecommendation.aiInsights.applied && !aiRecommendation.aiInsights.unavailable && (
-                        <div style={{ marginTop: "10px" }}>
-                          AI found nothing extra in the notes beyond the submitted criteria.
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
@@ -3772,7 +3727,7 @@ export default function AdminDashboard() {
                 </div>
               </div>
               <br />
-              <button className={styles.primary} disabled={loading}>
+              <button className={styles.primary} disabled={loading || assessmentLoading}>
                 {loading ? "Creating..." : "Create Student"}
               </button>
             </form>
