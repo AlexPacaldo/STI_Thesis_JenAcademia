@@ -19,12 +19,9 @@ import {
   CRITERIA_EMPTY_MESSAGES,
   filterOptionsForCourses,
   pruneSelectionToCourses,
-  STUDENT_CRITERIA_HINTS,
   STUDENT_CRITERIA_OPTIONS,
   TEACHER_CRITERIA_HINTS,
   TEACHER_CRITERIA_OPTIONS,
-  WEEKDAY_CHOICES,
-  PREFERRED_PERIODS,
   createEmptyPreferredSchedule,
   criteriaWithCustom,
   describePreferredSchedule,
@@ -654,17 +651,6 @@ export default function AdminDashboard() {
     TEACHER_CRITERIA_OPTIONS.specialization,
     selectedTeacherCourseNames
   );
-  const selectedStudentCourseNames = courses
-    .filter((course) => String(course.course_id) === String(sForm.courseId))
-    .map((course) => course.course_name);
-  const studentLearningGoalOptions = filterOptionsForCourses(
-    STUDENT_CRITERIA_OPTIONS.learningGoal,
-    selectedStudentCourseNames
-  );
-  const studentFocusAreaOptions = filterOptionsForCourses(
-    STUDENT_CRITERIA_OPTIONS.focusArea,
-    selectedStudentCourseNames
-  );
   // The level-evaluation scores are the single source of truth for the student's
   // proficiency level; the level is derived, never stored or picked by hand.
   const computedLevel = useMemo(
@@ -1249,29 +1235,6 @@ export default function AdminDashboard() {
       if (shouldClose) setAdminConfirm(null);
     }
   }
-
-  // Every student criterion is multi-select now, so one toggle handler covers
-  // all five. The AI recommendation is invalidated because every criterion feeds
-  // the matcher.
-  function toggleAiCriterionValue(key, value) {
-    setSForm((prev) => ({
-      ...prev,
-      aiCriteria: {
-        ...prev.aiCriteria,
-        [key]: toggleValue(prev.aiCriteria?.[key], value),
-      },
-    }));
-    setAiRecommendation(null);
-  }
-
-  // Editing an "Others" box changes the criteria just as much as ticking a chip
-  // does, so it clears the recommendation for the same reason. Without this the
-  // card would sit there describing a match for criteria that no longer exist.
-  function setAiCriterionCustom(key, otherKey, text) {
-    setSForm((prev) => ({ ...prev, [otherKey]: text }));
-    setAiRecommendation(null);
-  }
-
 
   // Scoring a level-evaluation criterion. The level itself is derived from these
   // scores via computedLevel, so nothing else has to be updated here. The AI
@@ -3431,7 +3394,7 @@ export default function AdminDashboard() {
                   <h3 style={{ margin: "0", fontSize: "1.1em", color: "#333", fontWeight: "600" }}>Trial Class Assessment</h3>
                 </div>
                 <p style={{ margin: "0 0 12px 0", fontSize: "0.9em", color: "#666", lineHeight: "1.5" }}>
-                  Score the student on the 5 level evaluation criteria below - the proficiency level is computed from those scores, so you no longer pick a level by hand. Then add trial notes and choose the learning criteria. The AI matcher will prioritize teachers below 2 active students, then choose the least-loaded teacher if everyone already has 2 or more.
+                  Score the student on the 5 level evaluation criteria below - the proficiency level is computed from those scores, so you no longer pick a level by hand. Then add trial notes. The matcher uses the learning preferences and class time submitted in the application. The AI matcher will prioritize teachers below 2 active students, then choose the least-loaded teacher if everyone already has 2 or more.
                 </p>
                 <div className={styles.levelEvaluation}>
                   <div className={styles.levelEvaluationHead}>
@@ -3528,136 +3491,6 @@ export default function AdminDashboard() {
                           : ""}
                       </span>
                     )}
-                  </div>
-                </div>
-                <div className={styles.criteriaCard}>
-                  <div className={styles.criteriaCardHead}>
-                    <h4 className={styles.criteriaCardTitle}>Matching Criteria</h4>
-                  </div>
-                  <p className={styles.criteriaCardIntro}>
-                    Select everything that applies to this student. Each criterion is compared against the teacher's matching profile, so the more you select the more precise the recommendation.
-                  </p>
-                  <div className={styles.criteriaGrid}>
-                    <CriteriaChipField
-                      legend="Learning Goal"
-                      hint={STUDENT_CRITERIA_HINTS.learningGoal}
-                      options={studentLearningGoalOptions}
-                      selected={sForm.aiCriteria.learningGoal}
-                      onToggle={(value) => toggleAiCriterionValue("learningGoal", value)}
-                      emptyMessage={CRITERIA_EMPTY_MESSAGES.noCourse}
-                      name="student-learning-goal"
-                      allowCustom
-                      customValue={sForm.learningGoalOther}
-                      onCustomChange={(text) => setAiCriterionCustom("learningGoal", "learningGoalOther", text)}
-                    />
-                    <CriteriaChipField
-                      legend="Focus Area"
-                      hint={STUDENT_CRITERIA_HINTS.focusArea}
-                      options={studentFocusAreaOptions}
-                      selected={sForm.aiCriteria.focusArea}
-                      onToggle={(value) => toggleAiCriterionValue("focusArea", value)}
-                      emptyMessage={CRITERIA_EMPTY_MESSAGES.noCourse}
-                      name="student-focus-area"
-                      allowCustom
-                      customValue={sForm.focusAreaOther}
-                      onCustomChange={(text) => setAiCriterionCustom("focusArea", "focusAreaOther", text)}
-                    />
-                    <CriteriaChipField
-                      legend="Learning Style"
-                      hint={STUDENT_CRITERIA_HINTS.learningStyle}
-                      options={STUDENT_CRITERIA_OPTIONS.learningStyle}
-                      selected={sForm.aiCriteria.learningStyle}
-                      onToggle={(value) => toggleAiCriterionValue("learningStyle", value)}
-                      name="student-learning-style"
-                      allowCustom
-                      customValue={sForm.learningStyleOther}
-                      onCustomChange={(text) => setAiCriterionCustom("learningStyle", "learningStyleOther", text)}
-                    />
-                    <CriteriaChipField
-                      legend="Learning Pace"
-                      hint={STUDENT_CRITERIA_HINTS.pace}
-                      options={STUDENT_CRITERIA_OPTIONS.pace}
-                      selected={sForm.aiCriteria.pace}
-                      onToggle={(value) => toggleAiCriterionValue("pace", value)}
-                      name="student-pace"
-                      allowCustom
-                      customValue={sForm.paceOther}
-                      onCustomChange={(text) => setAiCriterionCustom("pace", "paceOther", text)}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#333" }}>
-                    Preferred Class Time <span style={{ fontWeight: "400", color: "#666" }}>(optional)</span>
-                  </label>
-                  <p style={{ margin: "0 0 8px 0", fontSize: "0.85em", color: "#666", lineHeight: "1.5" }}>
-                    Choose days and a time of day. We check whether a class of the selected duration can fit
-                    within the teacher’s availability. Leave it blank to match on teaching fit alone.
-                  </p>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "8px" }}>
-                    {WEEKDAY_CHOICES.map(([value, label]) => {
-                      const active = sForm.preferredSchedule.days.includes(value);
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          onClick={() => {
-                            const days = active
-                              ? sForm.preferredSchedule.days.filter((day) => day !== value)
-                              : [...sForm.preferredSchedule.days, value];
-                            setSForm({
-                              ...sForm,
-                              preferredSchedule: { ...sForm.preferredSchedule, days },
-                            });
-                            setAiRecommendation(null);
-                          }}
-                          style={{
-                            padding: "5px 12px",
-                            borderRadius: "999px",
-                            border: `1px solid ${active ? "#26423b" : "#d0d0d0"}`,
-                            background: active ? "#26423b" : "#fff",
-                            color: active ? "#fff" : "#333",
-                            cursor: "pointer",
-                            fontSize: "0.85em",
-                          }}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div role="group" aria-label="Preferred time of day" style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-                    {PREFERRED_PERIODS.map(({ value, label }) => {
-                      const active = sForm.preferredSchedule.period === value;
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => {
-                            setSForm({
-                              ...sForm,
-                              preferredSchedule: {
-                                ...sForm.preferredSchedule,
-                                period: active ? "" : value,
-                              },
-                            });
-                            setAiRecommendation(null);
-                          }}
-                          style={{
-                            padding: "7px 14px",
-                            borderRadius: "999px",
-                            border: `1px solid ${active ? "#26423b" : "#d0d0d0"}`,
-                            background: active ? "#26423b" : "#fff",
-                            color: active ? "#fff" : "#333",
-                            cursor: "pointer",
-                            fontSize: "0.9em",
-                          }}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
                   </div>
                 </div>
                 <div>
@@ -3854,8 +3687,7 @@ export default function AdminDashboard() {
                       {aiRecommendation.aiInsights?.applied && (
                         <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px solid #e0e0e0" }}>
                           <div>
-                            AI read the trial notes and ticked these for you. Untick any you disagree
-                            with - that clears the recommendation so you can run it again.
+                            AI added these criteria from the trial notes to the submitted preferences for this recommendation.
                           </div>
                           <ul style={{ margin: "6px 0", paddingLeft: "18px" }}>
                             {Object.entries(aiRecommendation.aiInsights.added).map(([field, values]) => (
@@ -3874,12 +3706,12 @@ export default function AdminDashboard() {
                       {aiRecommendation.aiInsights?.unavailable && (
                         <div style={{ marginTop: "10px" }}>
                           AI unavailable ({INSIGHT_REASON_LABELS[aiRecommendation.aiInsights.reason] || "unknown reason"}).
-                          Ranked on your criteria only.
+                          Ranked on the submitted criteria only.
                         </div>
                       )}
                       {aiRecommendation.aiInsights && !aiRecommendation.aiInsights.applied && !aiRecommendation.aiInsights.unavailable && (
                         <div style={{ marginTop: "10px" }}>
-                          AI found nothing extra in the notes beyond the criteria you set.
+                          AI found nothing extra in the notes beyond the submitted criteria.
                         </div>
                       )}
                     </div>
