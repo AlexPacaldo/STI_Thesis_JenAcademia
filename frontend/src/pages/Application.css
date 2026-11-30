@@ -1,5 +1,5 @@
 .application-page { width: min(100% - 40px, 920px); margin: clamp(24px, 5vw, 64px) auto; padding: clamp(24px, 5vw, 56px); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--neu-shadow-lg); }
-.application-header { margin-bottom: var(--space-10); }
+.application-header { margin-bottom: var(--space-8); }
 .application-back { display: inline-flex; align-items: center; min-height: 40px; color: var(--text-mid); font-size: .85rem; font-weight: 600; text-decoration: none; }
 .application-back:hover { color: var(--primary-mid); }
 .application-eyebrow { margin-top: var(--space-8); color: var(--primary-mid); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
@@ -25,11 +25,36 @@
 .application-page button:hover:not(:disabled) { background: var(--primary-mid); }
 .application-page button:disabled { opacity: .55; cursor: not-allowed; }
 .application-message { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-recessed); color: var(--text-mid); }
+.application-role { margin-bottom: var(--space-5); }
+.application-progress { margin-bottom: var(--space-6); }
+.application-progress-copy { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: var(--muted); font-size: .85rem; font-weight: 600; }
+.application-progress-track { height: 8px; overflow: hidden; border-radius: var(--radius-pill); background: var(--surface-recessed); }
+.application-progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--primary-mid); transition: width var(--duration-base) var(--ease-out); }
+.application-step { min-width: 0; padding: clamp(20px, 3vw, 32px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-soft); }
+.application-step-icon, .application-success-icon { width: 50px; height: 50px; display: grid; place-items: center; margin-bottom: var(--space-4); border-radius: var(--radius-md); background: var(--surface-recessed); color: var(--primary-mid); font-size: 1.4rem; }
+.application-step h2, .application-success h2 { margin: 0 0 8px; color: var(--primary); font-size: clamp(1.35rem, 3vw, 1.7rem); line-height: 1.25; }
+.application-step h2:focus, .application-success h2:focus { outline: none; }
+.application-step-description, .application-success p { max-width: 600px; margin: 0 0 var(--space-6); color: var(--muted); line-height: 1.65; }
+.application-step fieldset { padding: 0; border: 0; background: transparent; }
+.application-step fieldset legend:not(.application-sr-only) { padding: 0; margin-bottom: 8px; }
+.application-stack { display: grid; gap: var(--space-5); }
+.application-optional { color: var(--muted); font-size: .75rem; font-weight: 500; }
+.application-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.application-review { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.application-review div { min-width: 0; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface); }
+.application-review dt { color: var(--muted); font-size: .75rem; font-weight: 600; }
+.application-review dd { margin: 4px 0 0; color: var(--text); font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+.application-page button.application-secondary { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-mid); }
+.application-page button.application-secondary:hover:not(:disabled) { background: var(--surface-recessed); }
+.application-success { padding: clamp(24px, 4vw, 40px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-soft); }
+.application-home-link { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 12px 24px; border-radius: var(--control-radius); background: var(--primary); color: var(--surface-white); font-weight: 700; text-decoration: none; }
+.application-home-link:hover { background: var(--primary-mid); }
 @media (max-width: 600px) {
   .application-page { width: calc(100% - 24px); margin: 12px auto; padding: 24px 18px; }
   .application-header { margin-bottom: var(--space-8); }
   .application-page fieldset { padding: var(--space-4); }
   .application-grid { grid-template-columns: 1fr; }
-  .application-submit { align-items: stretch; flex-direction: column; }
-  .application-submit button { width: 100%; }
+  .application-review { grid-template-columns: 1fr; }
+  .application-submit { align-items: stretch; }
+  .application-submit button { flex: 1; }
 }
