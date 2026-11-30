@@ -445,7 +445,7 @@ export default function AdminDashboard() {
     const p = application.payload;
     assessmentRequestRef.current += 1;
     setAssessmentLoading(false);
-    setAssessmentMode('manual');
+    setAssessmentMode('automatic');
     setApplicationId({ id: application.id, role: application.role, email: application.payload.email });
     setAiRecommendation(null);
     if (application.role === 'teacher') {
@@ -522,7 +522,7 @@ export default function AdminDashboard() {
     password: "",
   });
   const [showLevelHelp, setShowLevelHelp] = useState(false);
-  const [assessmentMode, setAssessmentMode] = useState('manual');
+  const [assessmentMode, setAssessmentMode] = useState('automatic');
   const [assessmentLoading, setAssessmentLoading] = useState(false);
   const [courses, setCourses] = useState([]);
   const [teacherCourses, setTeacherCourses] = useState([]);
@@ -3345,9 +3345,9 @@ export default function AdminDashboard() {
                 <fieldset style={{border: 0, padding: 0, margin: '0 0 16px'}} disabled={assessmentLoading}>
                   <legend style={{fontWeight: 600, marginBottom: 8}}>Assessment mode</legend>
                   <label style={{marginRight: 20}}><input type="radio" name="assessment-mode" checked={assessmentMode === 'manual'} onChange={() => setAssessmentMode('manual')} /> Manual</label>
-                  <label><input type="radio" name="assessment-mode" checked={assessmentMode === 'automatic'} onChange={() => { setAssessmentMode('automatic'); setSForm(prev => ({...prev, levelScores: createEmptyLevelScores()})); setAiRecommendation(null); }} /> Automatic from trial notes</label>
+                  <label><input type="radio" name="assessment-mode" checked={assessmentMode === 'automatic'} onChange={() => setAssessmentMode('automatic')} /> Automatic from trial notes</label>
                 </fieldset>
-                {assessmentMode === 'automatic' && <div style={{marginBottom: 16}}><p>Suggest scores from the notes, then review and correct them. Criteria without enough evidence remain unscored.</p><button type="button" className={styles.primary} disabled={assessmentLoading || !sForm.trialNotes.trim()} onClick={suggestAssessment}>{assessmentLoading ? 'Reading notes...' : 'Suggest scores from notes'}</button></div>}
+                {assessmentMode === 'automatic' && <div style={{marginBottom: 16}}><p>Suggest scores from the notes, then review the summary. Switch to manual mode to correct scores or complete missing criteria.</p><button type="button" className={styles.primary} disabled={assessmentLoading || !sForm.trialNotes.trim()} onClick={suggestAssessment}>{assessmentLoading ? 'Reading notes...' : 'Suggest scores from notes'}</button></div>}
                 <div className={styles.levelEvaluation}>
                   <div className={styles.levelEvaluationHead}>
                     <h4 className={styles.levelEvaluationTitle}>Level Evaluation</h4>
@@ -3362,7 +3362,7 @@ export default function AdminDashboard() {
                     </button>
                   </div>
                   <p className={styles.levelEvaluationIntro}>
-                    Rate each criterion from {LEVEL_SCORE_MIN} (lowest) to {LEVEL_SCORE_LABEL_MAX}.
+                    {assessmentMode === 'manual' ? `Rate each criterion from ${LEVEL_SCORE_MIN} (lowest) to ${LEVEL_SCORE_LABEL_MAX}.` : 'Review the scores below. Missing scores need additional evidence or manual evaluation.'}
                   </p>
                   <div id="level-evaluation-help" hidden={!showLevelHelp} className={styles.levelHelpPanel}>
                     <p>Levels are worked out automatically from the five scores, in this order:</p>
@@ -3391,7 +3391,16 @@ export default function AdminDashboard() {
                       </li>
                     </ul>
                   </div>
-                  <div className={styles.levelScoreRows}>
+                  {assessmentMode === 'automatic' ? (
+                    <dl className={styles.grid2} style={{ margin: '12px 0' }}>
+                      {LEVEL_EVALUATION_CRITERIA.map((criterion) => (
+                        <div key={criterion.key} style={{ padding: '8px 0' }}>
+                          <dt style={{ fontWeight: 600 }}>{criterion.label}</dt>
+                          <dd style={{ margin: '4px 0 0' }}>{sForm.levelScores?.[criterion.key] == null ? 'Not scored' : `${sForm.levelScores[criterion.key]} / ${LEVEL_SCORE_MAX}`}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : <div className={styles.levelScoreRows}>
                     {LEVEL_EVALUATION_CRITERIA.map((criterion) => {
                       const selected = sForm.levelScores?.[criterion.key] ?? null;
                       return (
@@ -3424,7 +3433,7 @@ export default function AdminDashboard() {
                         </fieldset>
                       );
                     })}
-                  </div>
+                  </div>}
                   <div
                     className={`${styles.levelResult} ${computedLevel ? styles.levelResultReady : ""}`}
                     role="status"
