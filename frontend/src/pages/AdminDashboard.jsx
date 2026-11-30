@@ -431,10 +431,15 @@ export default function AdminDashboard() {
   const [requests, setRequests] = useState([]); // reschedule requests
   const assessmentRequestRef = useRef(0);
   const [applications, setApplications] = useState([]);
+  const [applicationsLoading, setApplicationsLoading] = useState(false);
+  const [applicationsError, setApplicationsError] = useState("");
   const [applicationId, setApplicationId] = useState(null);
   async function loadApplications() {
+    setApplicationsLoading(true);
+    setApplicationsError("");
     try { const response = await axios.get(`${API}/api/admin/applications`); setApplications(response.data); }
-    catch { notify('Could not load applications.', 'error'); }
+    catch { setApplicationsError('Could not load applications. Please try again.'); }
+    finally { setApplicationsLoading(false); }
   }
   useEffect(() => { if (active === 'applications') loadApplications(); }, [active]);
   async function finishApplication(id, status) {
@@ -1185,6 +1190,8 @@ export default function AdminDashboard() {
         await createTeacher(adminConfirm.payload);
       } else if (adminConfirm.action === "create_student") {
         await createStudent(adminConfirm.payload);
+      } else if (adminConfirm.action === "reject_application") {
+        await finishApplication(adminConfirm.payload.id, 'rejected');
       } else if (adminConfirm.action === "create_admin") {
         await createAdmin(adminConfirm.payload);
       } else if (adminConfirm.action === "save_teacher_courses") {
@@ -2629,7 +2636,31 @@ export default function AdminDashboard() {
     <div className={styles.page}>
 
       <main className={styles.main}>
-        {active === 'applications' && <section className={styles.card}><h2>Applications</h2><p>Share the appropriate link with a prospective student or teacher.</p>{['student', 'teacher'].map(role => <div key={role}><label htmlFor={`application-link-${role}`}>{role === 'student' ? 'Student application link' : 'Teacher application link'}</label><div style={{display:'flex', gap:8, flexWrap:'wrap', margin:'8px 0 20px'}}><input id={`application-link-${role}`} readOnly value={`${window.location.origin}/apply/${role}`} onFocus={e => e.target.select()} style={{flex:'1 1 260px'}} /><button type="button" onClick={async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/apply/${role}`); notify(`${role === 'student' ? 'Student' : 'Teacher'} application link copied.`, 'success'); } catch { notify('Select and copy the application link above.', 'warning'); } }}>Copy link</button></div></div>)}<h3>Pending applications</h3><p>Review each application before creating an account. Student evaluation and teacher matching are completed during account creation.</p><button type="button" onClick={loadApplications}>Refresh</button>{applications.length === 0 && <p>No pending applications.</p>}{applications.map(item => <article key={item.id} style={{border:'1px solid #d7e5da', borderRadius:10, padding:16, marginTop:12}}><h3>{item.payload.firstName} {item.payload.lastName} · {item.role}</h3><p>{item.payload.email} · Submitted {new Date(item.created_at).toLocaleDateString()}</p><button type="button" onClick={() => reviewApplication(item)}>Review and create account</button>{' '}<button type="button" onClick={() => { if (window.confirm('Reject this application?')) finishApplication(item.id, 'rejected'); }}>Reject</button></article>)}</section>}
+        {active === 'applications' && (
+          <section className={styles.applicationWorkspace}>
+            <header className={styles.applicationHeader}>
+              <div><span className={styles.applicationEyebrow}>ONBOARDING</span><h2>Applications</h2><p>Share a form, then review each application before creating an account.</p></div>
+              <div className={styles.applicationCount}><strong>{applicationsLoading ? "--" : applications.length}</strong><span>pending</span></div>
+            </header>
+            <section className={styles.applicationSection} aria-labelledby="share-applications-title">
+              <div className={styles.applicationSectionHead}><div><h3 id="share-applications-title">Share an application</h3><p>Copy the appropriate link and send it to the applicant.</p></div></div>
+              <div className={styles.applicationLinks}>
+                {['student', 'teacher'].map(role => <div className={styles.applicationLinkCard} key={role}>
+                  <label htmlFor={`application-link-${role}`}>{role === 'student' ? 'Student application' : 'Teacher application'}</label>
+                  <div className={styles.applicationLinkRow}><input id={`application-link-${role}`} readOnly value={`${window.location.origin}/apply/${role}`} onFocus={e => e.target.select()} /><button type="button" className={styles.secondaryBtn} onClick={async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/apply/${role}`); notify(`${role === 'student' ? 'Student' : 'Teacher'} application link copied.`, 'success'); } catch { notify('Select and copy the application link above.', 'warning'); } }}><i className="bi bi-copy" aria-hidden="true" /> Copy link</button></div>
+                </div>)}
+              </div>
+            </section>
+            <section className={styles.applicationSection} aria-labelledby="pending-applications-title">
+              <div className={styles.applicationSectionHead}><div><h3 id="pending-applications-title">Pending review</h3><p>Open an application to review its details and complete account setup.</p></div><button type="button" className={styles.secondaryBtn} onClick={loadApplications} disabled={applicationsLoading}><i className="bi bi-arrow-clockwise" aria-hidden="true" /> Refresh</button></div>
+              {applicationsError ? <p className={styles.applicationError} role="alert">{applicationsError}</p> : applicationsLoading ? <p className={styles.applicationEmpty} role="status">Loading applications...</p> : applications.length === 0 ? <div className={styles.applicationEmpty}><i className="bi bi-inbox" aria-hidden="true" /><strong>No applications waiting</strong><span>New submissions will appear here.</span></div> : <div className={styles.applicationList}>{applications.map(item => <article key={item.id} className={styles.applicationRow}>
+                <div className={styles.applicationAvatar} aria-hidden="true">{(item.payload.firstName || '?').slice(0, 1).toUpperCase()}</div>
+                <div className={styles.applicationPerson}><h4>{item.payload.firstName} {item.payload.lastName}</h4><p>{item.payload.email}</p><span className={styles.applicationMeta}>{item.role === 'student' ? 'Student' : 'Teacher'} <span aria-hidden="true"> / </span> Submitted {new Date(item.created_at).toLocaleDateString()}</span></div>
+                <div className={styles.applicationActions}><button type="button" className={styles.primary} onClick={() => reviewApplication(item)}>Review application</button><button type="button" className={styles.applicationReject} onClick={() => openAdminConfirm({ action:'reject_application', title:'Reject application?', message:`Reject the application from ${item.payload.firstName} ${item.payload.lastName}?`, confirmLabel:'Reject application', tone:'danger', payload:{id:item.id} })}>Reject</button></div>
+              </article>)}</div>}
+            </section>
+          </section>
+        )}
         {active === "overview" && (
           <section className={styles.card}>
             <AdminOverview onNavigateToTab={goToTab} />
@@ -3294,11 +3325,11 @@ export default function AdminDashboard() {
             <div className={styles.cardHead}>
               <h2>Create Student Account</h2>
             </div>
-            {applicationId?.role === 'student' && <p>Reviewing application #{applicationId.id}. Enter the trial evaluation and review the match before creating the account.</p>}
+            {applicationId?.role === 'student' && <p className={styles.applicationReviewIntro}>Reviewing application #{applicationId.id}. Enter the trial evaluation and review the match before creating the account.</p>}
             <form className={styles.form} onSubmit={handleCreateStudentSubmit}>
-              <section aria-labelledby="student-application-summary" style={{ border: "1px solid #d7e5da", borderRadius: "12px", padding: "20px", background: "#f8fbf8" }}>
-                <h3 id="student-application-summary" style={{ margin: "0 0 16px" }}>Student information</h3>
-                <dl className={styles.grid2} style={{ margin: 0 }}>
+              <section aria-labelledby="student-application-summary" className={styles.applicationSummary}>
+                <h3 id="student-application-summary">Student information</h3>
+                <dl className={styles.grid2}>
                   {[
                     ["First name", sForm.firstName],
                     ["Last name", sForm.lastName],
@@ -3307,16 +3338,18 @@ export default function AdminDashboard() {
                     ["Birthday", sForm.birthDate],
                     ["Class package", sForm.classesAvailed ? `${sForm.classesAvailed} classes` : "Not supplied"],
                     ["Class duration", sForm.classDuration ? `${sForm.classDuration} minutes` : "Not supplied"],
-                    ["Course", courses.find((course) => String(course.course_id) === String(sForm.courseId))?.course_name || "Loading course?"],
+                    ["Course", courses.find((course) => String(course.course_id) === String(sForm.courseId))?.course_name || "Course unavailable"],
                   ].map(([label, value]) => (
-                    <div key={label}><dt style={{ fontWeight: 600 }}>{label}</dt><dd style={{ margin: "4px 0 12px" }}>{value || "Not provided"}</dd></div>
+                    <div key={label}><dt>{label}</dt><dd>{value || "Not provided"}</dd></div>
                   ))}
                 </dl>
               </section>
               <br />
-                <div>
-                  <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#333" }}>Trial Class Notes</label>
+                <div className={styles.trialNotes}>
+                  <label htmlFor="trial-class-notes">Trial class notes</label>
+                  <p>Record observations for the level evaluation.</p>
                   <textarea
+                    id="trial-class-notes"
                     value={sForm.trialNotes}
                     maxLength={4000}
                     disabled={assessmentLoading}
@@ -3326,33 +3359,22 @@ export default function AdminDashboard() {
                     }}
                     rows={5}
                     placeholder="Example: The student speaks clearly but sometimes pauses. They explain the main idea of a short passage, organize answers with some guidance, make occasional grammar errors, and use familiar words accurately but with limited variety."
-                    style={{
-                      width: "100%",
-                      padding: "12px",
-                      border: "1px solid #d0d0d0",
-                      borderRadius: "6px",
-                      fontFamily: "inherit",
-                      fontSize: "0.9em",
-                      resize: "vertical",
-                      lineHeight: "1.5",
-                      boxSizing: "border-box"
-                    }}
                   />
                 </div>
-              <div style={{ borderTop: "1px solid #e0e0e0", paddingTop: "20px", marginTop: "20px" }}>
-                <div style={{ display: "flex", alignItems: "center", marginBottom: "8px" }}>
-                  <span style={{ fontSize: "1.3em", marginRight: "8px" }}><i className="bi bi-journal-text" aria-hidden="true" /></span>
-                  <h3 style={{ margin: "0", fontSize: "1.1em", color: "#333", fontWeight: "600" }}>Trial Class Assessment</h3>
+              <div className={styles.assessmentSection}>
+                <div className={styles.assessmentHeading}>
+                  <span><i className="bi bi-journal-text" aria-hidden="true" /></span>
+                  <h3>Trial class assessment</h3>
                 </div>
-                <p style={{ margin: "0 0 12px 0", fontSize: "0.9em", color: "#666", lineHeight: "1.5" }}>
+                <p className={styles.assessmentDescription}>
                   Choose how to score the five criteria. The proficiency level is computed from the scores. The matcher uses that level and the preferences submitted in the application.
                 </p>
-                <fieldset style={{border: 0, padding: 0, margin: '0 0 16px'}} disabled={assessmentLoading}>
-                  <legend style={{fontWeight: 600, marginBottom: 8}}>Assessment mode</legend>
-                  <label style={{marginRight: 20}}><input type="radio" name="assessment-mode" checked={assessmentMode === 'manual'} onChange={() => setAssessmentMode('manual')} /> Manual</label>
-                  <label><input type="radio" name="assessment-mode" checked={assessmentMode === 'automatic'} onChange={() => setAssessmentMode('automatic')} /> Automatic from trial notes</label>
+                <fieldset className={styles.assessmentModes} disabled={assessmentLoading}>
+                  <legend>Assessment mode</legend>
+                  <label className={styles.assessmentMode}><input type="radio" name="assessment-mode" checked={assessmentMode === 'automatic'} onChange={() => setAssessmentMode('automatic')} /> Automatic from trial notes</label>
+                  <label className={styles.assessmentMode}><input type="radio" name="assessment-mode" checked={assessmentMode === 'manual'} onChange={() => setAssessmentMode('manual')} /> Manual</label>
                 </fieldset>
-                {assessmentMode === 'automatic' && <div style={{marginBottom: 16}}><p>Suggest scores from the notes, then review the summary. Switch to manual mode to correct scores or complete missing criteria.</p><button type="button" className={styles.primary} disabled={assessmentLoading || !sForm.trialNotes.trim()} onClick={suggestAssessment}>{assessmentLoading ? 'Reading notes...' : 'Suggest scores from notes'}</button></div>}
+                {assessmentMode === 'automatic' && <div className={styles.assessmentHint}><p>Suggest scores from the notes, then review the summary. Switch to manual mode to correct scores or complete missing criteria.</p><button type="button" className={styles.primary} disabled={assessmentLoading || !sForm.trialNotes.trim()} onClick={suggestAssessment}>{assessmentLoading ? 'Reading notes...' : 'Suggest scores from notes'}</button></div>}
                 <div className={styles.levelEvaluation}>
                   <div className={styles.levelEvaluationHead}>
                     <h4 className={styles.levelEvaluationTitle}>Level Evaluation</h4>
@@ -3397,11 +3419,11 @@ export default function AdminDashboard() {
                     </ul>
                   </div>
                   {assessmentMode === 'automatic' ? (
-                    <dl className={styles.grid2} style={{ margin: '12px 0' }}>
+                    <dl className={styles.assessmentSummary}>
                       {LEVEL_EVALUATION_CRITERIA.map((criterion) => (
-                        <div key={criterion.key} style={{ padding: '8px 0' }}>
-                          <dt style={{ fontWeight: 600 }}>{criterion.label}</dt>
-                          <dd style={{ margin: '4px 0 0' }}>{sForm.levelScores?.[criterion.key] == null ? 'Not scored' : `${sForm.levelScores[criterion.key]} / ${LEVEL_SCORE_MAX}`}</dd>
+                        <div key={criterion.key}>
+                          <dt>{criterion.label}</dt>
+                          <dd>{sForm.levelScores?.[criterion.key] == null ? 'Not scored' : `${sForm.levelScores[criterion.key]} / ${LEVEL_SCORE_MAX}`}</dd>
                         </div>
                       ))}
                     </dl>
@@ -4731,7 +4753,20 @@ export default function AdminDashboard() {
         )}
         </ModalPortal>
         <ModalPortal>
-        {studentCredentials && <div style={{position:'fixed', inset:0, background:'rgba(15,23,42,.6)', display:'flex', alignItems:'center', justifyContent:'center', padding:24, zIndex:1300}}><section role="dialog" aria-modal="true" aria-labelledby="student-credentials-title" style={{background:'#fff', borderRadius:18, padding:24, width:'min(520px, 100%)'}}><h2 id="student-credentials-title">Student sign-in details</h2><p>Share these details with the student through a private, school-approved channel. This temporary password is shown only now.</p><p><strong>Email:</strong> {studentCredentials.email}</p><label htmlFor="student-temporary-password">Temporary password</label><input id="student-temporary-password" readOnly value={studentCredentials.password} onFocus={e => e.target.select()} style={{width:'100%', margin:'8px 0'}} /><p>The student must choose a new password when they sign in.</p><button type="button" onClick={async () => { try { await navigator.clipboard.writeText(studentCredentials.password); notify('Temporary password copied.', 'success'); } catch { notify('Select the password above to copy it.', 'warning'); } }}>Copy password</button>{' '}<button type="button" onClick={() => setStudentCredentials(null)}>Done</button></section></div>}
+        {studentCredentials && (
+          <div className={styles.modalBackdrop}>
+            <section className={`${styles.modalCard} ${styles.credentialCard}`} role="dialog" aria-modal="true" aria-labelledby="student-credentials-title">
+              <header className={styles.modalHead}><div><span className={styles.applicationEyebrow}>ACCOUNT CREATED</span><h3 id="student-credentials-title">Student sign-in details</h3></div></header>
+              <div className={styles.credentialBody}>
+                <p>Share these details through a private, school-approved channel. The temporary password is shown only now.</p>
+                <div className={styles.credentialEmail}><strong>Email</strong><br />{studentCredentials.email}</div>
+                <label htmlFor="student-temporary-password">Temporary password<input className={styles.credentialInput} id="student-temporary-password" readOnly value={studentCredentials.password} onFocus={e => e.target.select()} /></label>
+                <p>The student will choose a new password at first sign-in.</p>
+              </div>
+              <div className={styles.credentialActions}><button className={styles.secondaryBtn} type="button" onClick={async () => { try { await navigator.clipboard.writeText(studentCredentials.password); notify('Temporary password copied.', 'success'); } catch { notify('Select the password above to copy it.', 'warning'); } }}><i className="bi bi-copy" aria-hidden="true" /> Copy password</button><button className={styles.primary} type="button" onClick={() => setStudentCredentials(null)}>Done</button></div>
+            </section>
+          </div>
+        )}
         </ModalPortal>
         <ModalPortal>
         {studentAccountModal && (

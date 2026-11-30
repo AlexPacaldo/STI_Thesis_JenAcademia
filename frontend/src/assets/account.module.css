@@ -39,6 +39,25 @@
   text-align: center;
 }
 
+.studentSetupCard { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--neu-shadow-lg); }
+.studentSetupBrand { color: var(--primary-mid); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+.studentSetupBrand span { padding: 0 6px; color: var(--muted-light); }
+.studentSetupProgress { width: min(100%, 430px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.studentSetupProgressItem { display: grid; justify-items: center; gap: 6px; padding: 8px 4px; border-radius: var(--radius-sm); color: var(--muted-light); }
+.studentSetupProgressItem span { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); font-weight: 700; }
+.studentSetupProgressItem small { font-size: .75rem; font-weight: 600; }
+.studentSetupProgressActive { color: var(--primary); }
+.studentSetupProgressActive span { border-color: var(--primary-mid); background: var(--primary); color: var(--surface-white); }
+.studentSetupIcon, .studentSetupPicture { display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--surface-recessed); color: var(--primary-mid); }
+.studentSetupIcon { width: 58px; height: 58px; font-size: 1.5rem; }
+.studentSetupPicture { width: 112px; height: 112px; font-size: 3rem; }
+.studentSetupForm { max-width: 480px; }
+.studentSetupActions, .studentSetupLine { width: 100%; }
+.studentSetupActions { max-width: 480px; }
+.studentSetupActions button { flex: 1; }
+.studentSetupCard .firstSetupPrimary, .studentSetupCard .firstSetupSecondary { border-radius: var(--control-radius); }
+@media (max-width: 520px) { .studentSetupProgressItem small { font-size: .7rem; } }
+
 .firstSetupProgress {
   width: min(100%, 280px);
   display: flex;

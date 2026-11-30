@@ -902,9 +902,38 @@ export default function Account() {
 
   function renderStudentInitialSetup() {
     const step = studentSetupStep ?? (user.passwordChanged ? 1 : 0);
-    if (step === 0 && !user.passwordChanged) return <section className={styles.firstSetupCard}><p className={styles.firstSetupStep}>Step 1 of 3</p><h1>Set your password</h1><p>Use the temporary password from your administrator and choose a new password.</p><form className={styles.firstSetupForm} onSubmit={setStudentInitialPassword}><label><span>Temporary password</span><PasswordInput label="temporary password" value={pwd.current} onChange={e => setPwd({...pwd, current:e.target.value})} autoComplete="current-password" required /></label><label><span>New password</span><PasswordInput label="new password" value={pwd.next} onChange={e => setPwd({...pwd, next:e.target.value})} autoComplete="new-password" required /></label><label><span>Confirm new password</span><PasswordInput label="confirm new password" value={pwd.confirm} onChange={e => setPwd({...pwd, confirm:e.target.value})} autoComplete="new-password" required /></label><button className={styles.firstSetupPrimary} disabled={pwdSaving}>{pwdSaving ? 'Saving...' : 'Set password'}</button></form></section>;
-    if (step < 2) return <section className={styles.firstSetupCard}><p className={styles.firstSetupStep}>Step 2 of 3</p><h1>Add a profile picture</h1><p>This is optional. You can add or change your picture later.</p>{user.profileImageUrl && <AuthenticatedImage className={styles.firstSetupAvatar} src={user.profileImageUrl} alt="Your profile" />}<div className={styles.firstSetupActions}><button type="button" className={styles.firstSetupSecondary} onClick={chooseProfilePicture} disabled={pictureUploading}>{user.profileImageUrl ? 'Change picture' : 'Choose picture'}</button><button type="button" className={styles.firstSetupPrimary} disabled={pictureUploading} onClick={() => setStudentSetupStep(2)}>{user.profileImageUrl ? 'Continue' : 'Skip for now'}</button></div>{pictureUploading && <p role="status">Saving your picture...</p>}</section>;
-    return <section className={styles.firstSetupCard}><p className={styles.firstSetupStep}>Step 3 of 3</p><h1>Connect LINE</h1><p>Connect LINE to receive class reminders.</p><LineConnectCard userId={user.id} required showHeader={false} onStateChange={handleLineState} /><div className={styles.firstSetupActions}><button type="button" className={styles.firstSetupSecondary} onClick={() => setStudentSetupStep(1)}>Back</button><button type="button" className={styles.firstSetupPrimary} disabled={!lineReady || saving} onClick={finishStudentSetup}>{saving ? 'Finishing...' : 'Finish setup'}</button></div></section>;
+    const activeStep = step === 0 && !user.passwordChanged ? 0 : step < 2 ? 1 : 2;
+    const titles = ['Set your password', 'Add a profile picture', 'Connect LINE'];
+    const icons = ['bi-key', 'bi-person-circle', 'bi-chat-dots'];
+    return (
+      <section className={`${styles.firstSetupCard} ${styles.studentSetupCard}`} aria-labelledby="student-setup-title">
+        <div className={styles.studentSetupBrand}>JEN ACADEMIA <span>/</span> ACCOUNT SETUP</div>
+        <div className={styles.studentSetupProgress} aria-label={`Step ${activeStep + 1} of 3`}>
+          {titles.map((title, index) => <div key={title} className={`${styles.studentSetupProgressItem} ${index <= activeStep ? styles.studentSetupProgressActive : ''}`}><span>{index < activeStep ? <i className="bi bi-check2" aria-hidden="true" /> : index + 1}</span><small>{index === 0 ? 'Password' : index === 1 ? 'Picture' : 'LINE'}</small></div>)}
+        </div>
+        <div className={styles.studentSetupIcon}><i className={`bi ${icons[activeStep]}`} aria-hidden="true" /></div>
+        <p className={styles.firstSetupStep}>Step {activeStep + 1} of 3</p>
+        <h1 id="student-setup-title">{titles[activeStep]}</h1>
+        {activeStep === 0 ? <>
+          <p>Use the temporary password from your administrator and choose a new password.</p>
+          <form className={`${styles.firstSetupForm} ${styles.studentSetupForm}`} onSubmit={setStudentInitialPassword}>
+            <label><span>Temporary password</span><PasswordInput label="temporary password" value={pwd.current} onChange={e => setPwd({...pwd, current:e.target.value})} autoComplete="current-password" required /></label>
+            <label><span>New password</span><PasswordInput label="new password" value={pwd.next} onChange={e => setPwd({...pwd, next:e.target.value})} autoComplete="new-password" required /><small>Use at least 8 characters.</small></label>
+            <label><span>Confirm new password</span><PasswordInput label="confirm new password" value={pwd.confirm} onChange={e => setPwd({...pwd, confirm:e.target.value})} autoComplete="new-password" required /></label>
+            <button className={styles.firstSetupPrimary} disabled={pwdSaving}>{pwdSaving ? 'Saving...' : 'Set password'}</button>
+          </form>
+        </> : activeStep === 1 ? <>
+          <p>This is optional. You can add or change your picture later.</p>
+          <div className={styles.studentSetupPicture}>{user.profileImageUrl ? <AuthenticatedImage className={styles.firstSetupAvatar} src={user.profileImageUrl} alt="Your profile" /> : <i className="bi bi-person" aria-hidden="true" />}</div>
+          <div className={`${styles.firstSetupActions} ${styles.studentSetupActions}`}><button type="button" className={styles.firstSetupSecondary} onClick={chooseProfilePicture} disabled={pictureUploading}>{user.profileImageUrl ? 'Change picture' : 'Choose picture'}</button><button type="button" className={styles.firstSetupPrimary} disabled={pictureUploading} onClick={() => setStudentSetupStep(2)}>{user.profileImageUrl ? 'Continue' : 'Skip for now'}</button></div>
+          {pictureUploading && <p role="status">Saving your picture...</p>}
+        </> : <>
+          <p>Connect LINE to receive class reminders.</p>
+          <div className={styles.studentSetupLine}><LineConnectCard userId={user.id} required showHeader={false} onStateChange={handleLineState} /></div>
+          <div className={`${styles.firstSetupActions} ${styles.studentSetupActions}`}><button type="button" className={styles.firstSetupSecondary} onClick={() => setStudentSetupStep(1)}>Back</button><button type="button" className={styles.firstSetupPrimary} disabled={!lineReady || saving} onClick={finishStudentSetup}>{saving ? 'Finishing...' : 'Finish setup'}</button></div>
+        </>}
+      </section>
+    );
   }
 
   function renderFirstProfileSetup() {

@@ -5,6 +5,81 @@
   display: block;
 }
 
+/* Applications and account handoff */
+.applicationWorkspace { max-width: 1180px; display: grid; gap: var(--space-6); }
+.applicationHeader { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); }
+.applicationHeader h2 { margin: 4px 0; color: var(--primary); font-size: clamp(1.8rem, 2.3vw, 2.5rem); letter-spacing: -.02em; }
+.applicationHeader p, .applicationSectionHead p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
+.applicationEyebrow { color: var(--primary-mid); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+.applicationCount { min-width: 96px; display: grid; justify-items: center; padding: 10px 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); color: var(--muted); font-size: .75rem; }
+.applicationCount strong { color: var(--primary); font-size: 1.35rem; }
+.applicationSection { padding: clamp(20px, 3vw, 28px); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.applicationSectionHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
+.applicationSectionHead h3 { margin: 0; color: var(--primary); font-size: 1.1rem; }
+.applicationLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.applicationLinkCard { min-width: 0; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
+.applicationLinkCard label { display: block; margin-bottom: 8px; color: var(--text-mid); font-size: .85rem; font-weight: 700; }
+.applicationLinkRow { display: flex; gap: 8px; }
+.applicationLinkRow input, .credentialInput { min-width: 0; width: 100%; padding: 11px 14px; border: 1px solid var(--border-strong); border-radius: var(--control-radius); background: var(--surface); color: var(--text-mid); font-size: .85rem; }
+.applicationLinkRow button { flex: 0 0 auto; white-space: nowrap; }
+.applicationList { display: grid; gap: var(--space-3); }
+.applicationRow { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
+.applicationAvatar { flex: 0 0 48px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--surface-recessed); color: var(--primary); font-weight: 700; }
+.applicationPerson { flex: 1; min-width: 0; }
+.applicationPerson h4 { margin: 0; color: var(--text); font-size: 1rem; }
+.applicationPerson p { margin: 2px 0; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.applicationMeta { color: var(--muted); font-size: .75rem; }
+.applicationActions { display: flex; align-items: center; gap: 8px; }
+.applicationReject { padding: 10px 12px; border: 0; border-radius: var(--control-radius); background: transparent; color: var(--text-danger); font-weight: 600; cursor: pointer; }
+.applicationReject:hover { background: var(--pill-danger); }
+.applicationEmpty { display: grid; justify-items: center; gap: 6px; margin: 0; padding: var(--space-8); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); background: var(--surface-soft); color: var(--muted); font-size: .85rem; text-align: center; }
+.applicationEmpty i { color: var(--primary-mid); font-size: 1.5rem; }
+.applicationEmpty strong { color: var(--text-mid); }
+.applicationError { padding: var(--space-4); border-radius: var(--radius-sm); background: var(--pill-danger); color: var(--text-danger); }
+.applicationSummary { padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
+.applicationSummary h3 { margin: 0 0 var(--space-4); color: var(--primary); }
+.applicationSummary dl { margin: 0; gap: var(--space-4); }
+.applicationSummary dt { color: var(--muted); font-size: .75rem; font-weight: 600; }
+.applicationSummary dd { margin: 4px 0 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.applicationReviewIntro { margin: 0 0 var(--space-5); color: var(--muted); line-height: 1.6; }
+.trialNotes label { color: var(--primary); font-size: 1rem; font-weight: 700; }
+.trialNotes p, .assessmentDescription, .assessmentHint p { margin: 4px 0 12px; color: var(--muted); font-size: .85rem; line-height: 1.6; }
+.form .trialNotes textarea { min-height: 140px; resize: vertical; line-height: 1.6; }
+.assessmentSection { margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--border); }
+.assessmentHeading { display: flex; align-items: center; gap: var(--space-3); margin-bottom: 8px; }
+.assessmentHeading span { width: 38px; height: 38px; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--surface-recessed); color: var(--primary-mid); }
+.assessmentHeading h3 { margin: 0; color: var(--primary); font-size: 1.1rem; }
+.assessmentHint { margin-bottom: var(--space-4); }
+.assessmentModes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--space-4); padding: 0; border: 0; }
+.assessmentModes legend { margin-bottom: 8px; color: var(--text-mid); font-size: .85rem; font-weight: 700; }
+.form label.assessmentMode { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: var(--surface); cursor: pointer; }
+.form label.assessmentMode:has(input:checked) { border-color: var(--primary-mid); background: var(--pill-success); }
+.form label.assessmentMode input { width: auto; min-height: 0; accent-color: var(--primary-mid); }
+.assessmentSummary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-4) 0; }
+.assessmentSummary div { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-soft); }
+.assessmentSummary dt { color: var(--text-mid); font-size: .85rem; font-weight: 600; }
+.assessmentSummary dd { margin: 4px 0 0; color: var(--primary); font-weight: 700; }
+.credentialCard { max-width: 520px; }
+.credentialBody { display: grid; gap: var(--space-4); padding: var(--space-6); }
+.credentialBody p { margin: 0; color: var(--muted); line-height: 1.6; }
+.credentialBody label { display: grid; gap: 8px; color: var(--text-mid); font-size: .85rem; font-weight: 700; }
+.credentialEmail { padding: var(--space-4); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--text); overflow-wrap: anywhere; }
+.credentialActions { display: flex; justify-content: flex-end; gap: var(--space-3); padding: 0 var(--space-6) var(--space-6); }
+@media (max-width: 700px) {
+  .applicationLinks { grid-template-columns: 1fr; }
+  .applicationRow { align-items: flex-start; flex-wrap: wrap; }
+  .applicationActions { width: 100%; padding-left: 64px; }
+  .assessmentSummary { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .applicationHeader { align-items: flex-start; }
+  .applicationCount { min-width: 72px; }
+  .applicationSectionHead { align-items: flex-start; flex-direction: column; }
+  .applicationLinkRow { flex-direction: column; }
+  .applicationActions { padding-left: 0; flex-wrap: wrap; }
+  .credentialActions { flex-direction: column; }
+}
+
 .page {
   width: 100%;
 }
