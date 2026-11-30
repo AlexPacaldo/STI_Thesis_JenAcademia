@@ -6,8 +6,9 @@ import './Application.css';
 
 const countries = ['Australia','Canada','China','India','Indonesia','Japan','Malaysia','Philippines','Singapore','South Korea','Thailand','United Arab Emirates','United Kingdom','United States','Vietnam'];
 const emptyCriteria = () => ({ learningGoal: [], focusArea: [], learningStyle: [], pace: [] });
-export default function Application() {
-  const [role, setRole] = useState('student');
+export default function Application({ role: fixedRole }) {
+  const [selectedRole, setRole] = useState('student');
+  const role = fixedRole || selectedRole;
   const [courses, setCourses] = useState([]);
   const [form, setForm] = useState({ firstName:'', lastName:'', email:'', country:'', birthDate:'', courseId:'', courseIds:[], specialization:[], teachingStyle:[], idealStudentPace:[], experienceYears:'', bio:'', teachesChildren:false, aiCriteria:emptyCriteria(), preferredSchedule:{days:[], period:''} });
   const [message, setMessage] = useState('');
@@ -27,10 +28,10 @@ export default function Application() {
       setMessage(result.message); setForm({ firstName:'', lastName:'', email:'', country:'', birthDate:'', courseId:'', courseIds:[], specialization:[], teachingStyle:[], idealStudentPace:[], experienceYears:'', bio:'', teachesChildren:false, aiCriteria:emptyCriteria(), preferredSchedule:{days:[],period:''} });
     } catch (err) { setMessage(err.message || 'Could not submit the application.'); } finally { setBusy(false); }
   }
-  return <main className="application-page"><Link to="/">← Back to home</Link><h1>Apply to JEN Academia</h1><p>Tell us about yourself. An administrator will review your application and contact you about the next steps. This does not create an account.</p>
+  return <main className="application-page"><Link to="/">← Back to home</Link><h1>{fixedRole === 'teacher' ? 'Teacher application' : fixedRole === 'student' ? 'Student application' : 'Apply to JEN Academia'}</h1><p>Tell us about yourself. An administrator will review your application and contact you about the next steps. This does not create an account.</p>
     {message && <p role="status" className="application-message">{message}</p>}
     <form onSubmit={submit}>
-      <label>Applying as <select value={role} onChange={e => {setRole(e.target.value); set('courseId',''); setForm(f => ({...f, courseIds:[], specialization:[], teachingStyle:[], idealStudentPace:[], aiCriteria:emptyCriteria()}));}}><option value="student">Student</option><option value="teacher">Teacher</option></select></label>
+      {!fixedRole && <label>Applying as <select value={role} onChange={e => {setRole(e.target.value); set('courseId',''); setForm(f => ({...f, courseIds:[], specialization:[], teachingStyle:[], idealStudentPace:[], aiCriteria:emptyCriteria()}));}}><option value="student">Student</option><option value="teacher">Teacher</option></select></label>}
       <div className="application-grid">{[['firstName','First name','text'],['lastName','Last name','text'],['email','Email','email'],['birthDate','Date of birth','date']].map(([key,label,type]) => <label key={key}>{label}<input required maxLength={key === 'email' ? 254 : 100} type={type} value={form[key]} onChange={e => set(key,e.target.value)} /></label>)}
       <label>Country<select required value={form.country} onChange={e => set('country',e.target.value)}><option value="">Select country</option>{countries.map(c => <option key={c}>{c}</option>)}</select></label></div>
       <fieldset><legend>{role === 'student' ? 'Course' : 'Courses you can teach'}</legend>{courses.map(c => { const id=String(c.course_id); return <label className="application-choice" key={id}><input type={role === 'student' ? 'radio':'checkbox'} name="course" checked={selectedIds.includes(id)} onChange={() => { setForm(f => ({...f, courseId:role === 'student' ? id : '', courseIds:role === 'teacher' ? toggle(f.courseIds,id) : [], specialization:[], aiCriteria:emptyCriteria()})); }} />{c.course_name}</label>; })}</fieldset>

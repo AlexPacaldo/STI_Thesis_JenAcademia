@@ -42,6 +42,8 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <Page><Homepage /></Page> },  // renders at "/"
       { path: "apply", element: <Page><Application /></Page> },
+      { path: "apply/student", element: <Page><Application role="student" /></Page> },
+      { path: "apply/teacher", element: <Page><Application role="teacher" /></Page> },
       { path: "login", element: <Page><Login /></Page> },
       { path: "setup-account/:token", element: <Page><SetupAccount /></Page> },
       { path: "forgot-password", element: <Page><ForgotPassword /></Page> },
