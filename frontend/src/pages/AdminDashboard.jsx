@@ -3469,7 +3469,7 @@ export default function AdminDashboard() {
                       onClick={analyzeStudentMatch}
                       disabled={aiLoading || assessmentLoading}
                     >
-                      {aiLoading ? "Analyzing..." : "Analyze with AI"}
+                      {aiLoading ? "Finding a teacher..." : "Find a Teacher"}
                     </button>
                   </div>
                   {aiRecommendation?.teacher && (
