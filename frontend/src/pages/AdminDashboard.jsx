@@ -61,6 +61,7 @@ const ADMIN_TABS = [
   "contracts",
   "reviews",
   "teacherCourses",
+  "applications",
   "createTeacher",
   "createStudent",
   "createAdmin",
@@ -456,6 +457,30 @@ export default function AdminDashboard() {
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [requests, setRequests] = useState([]); // reschedule requests
+  const [applications, setApplications] = useState([]);
+  const [applicationId, setApplicationId] = useState(null);
+  async function loadApplications() {
+    try { const response = await axios.get(`${API}/api/admin/applications`); setApplications(response.data); }
+    catch { notify('Could not load applications.', 'error'); }
+  }
+  useEffect(() => { if (active === 'applications') loadApplications(); }, [active]);
+  async function finishApplication(id, status) {
+    try { await axios.patch(`${API}/api/admin/applications/${id}`, { status }); setApplicationId(null); await loadApplications(); }
+    catch { notify(status === 'processed' ? 'The account was created, but the application status could not be updated. Check Applications before retrying.' : 'Could not update the application. Please try again.', 'warning'); }
+  }
+  function reviewApplication(application) {
+    const p = application.payload;
+    setApplicationId({ id: application.id, role: application.role, email: application.payload.email });
+    setAiRecommendation(null);
+    if (application.role === 'teacher') {
+      setTForm({ firstName:'', lastName:'', email:'', country:'', birthDate:'', specialization:[], specializationOther:'', experienceYears:'', teachingStyle:[], teachingStyleOther:'', idealStudentPace:[], idealStudentPaceOther:'', bio:'', courseIds:[], teachesChildren:false, ...p });
+      goToTab('createTeacher');
+    } else {
+      setSForm({ firstName:'', lastName:'', email:'', country:'', birthDate:'', trialNotes:'', teacherId:'', courseId:'', classesAvailed:'', classDuration:'50', levelScores:createEmptyLevelScores(), aiCriteria:createEmptyCriteria(), learningGoalOther:'', focusAreaOther:'', learningStyleOther:'', paceOther:'', preferredSchedule:createEmptyPreferredSchedule(), ...p });
+      goToTab('createStudent');
+    }
+    notify('Application loaded. Review the details before creating the account.', 'success');
+  }
 
   // create-teacher form. Every AI matching attribute is multi-select so it lines
   // up with the student criteria the matcher compares it against.
@@ -1060,6 +1085,7 @@ export default function AdminDashboard() {
     try {
       const payload = { ...payloadSource, role: "teacher", password: "teacher" };
       const response = await axios.post(`${API}/api/admin/users`, payload); // creates teacher
+      if (applicationId?.role === 'teacher' && applicationId.email.toLowerCase() === payload.email.trim().toLowerCase()) await finishApplication(applicationId.id, 'processed');
       if (response.data?.inviteEmailSent) {
         notify("Teacher created and setup invite sent to their email.", "success");
       } else {
@@ -1111,6 +1137,7 @@ export default function AdminDashboard() {
         ...payload,
         preferredSchedule: preferredScheduleForDuration(payload.preferredSchedule, payload.classDuration),
       }); // creates student
+      if (applicationId?.role === 'student' && applicationId.email.toLowerCase() === payload.email.trim().toLowerCase()) await finishApplication(applicationId.id, 'processed');
       if (response.data?.inviteEmailSent) {
         notify("Student created and setup invite sent to their email.", "success");
       } else {
@@ -2689,6 +2716,7 @@ export default function AdminDashboard() {
     <div className={styles.page}>
 
       <main className={styles.main}>
+        {active === 'applications' && <section className={styles.card}><h2>Pending applications</h2><p>Review each application before creating an account. Student evaluation and teacher matching are completed during account creation.</p><button type="button" onClick={loadApplications}>Refresh</button>{applications.length === 0 && <p>No pending applications.</p>}{applications.map(item => <article key={item.id} style={{border:'1px solid #d7e5da', borderRadius:10, padding:16, marginTop:12}}><h3>{item.payload.firstName} {item.payload.lastName} · {item.role}</h3><p>{item.payload.email} · Submitted {new Date(item.created_at).toLocaleDateString()}</p><button type="button" onClick={() => reviewApplication(item)}>Review and create account</button>{' '}<button type="button" onClick={() => { if (window.confirm('Reject this application?')) finishApplication(item.id, 'rejected'); }}>Reject</button></article>)}</section>}
         {active === "overview" && (
           <section className={styles.card}>
             <AdminOverview onNavigateToTab={goToTab} />
@@ -3166,11 +3194,13 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {active === "createTeacher" && (
+        {((active === 'createTeacher' && applicationId?.role !== 'teacher') || (active === 'createStudent' && applicationId?.role !== 'student')) && <section className={styles.card}><h2>Start with an application</h2><p>Open a pending application to review its details and create the account.</p><button type="button" onClick={() => goToTab('applications')}>Go to Applications</button></section>}
+        {active === "createTeacher" && applicationId?.role === 'teacher' && (
           <section className={styles.card}>
             <div className={styles.cardHead}>
               <h2>Create Teacher Account</h2>
             </div>
+            {applicationId?.role === 'teacher' && <p>Reviewing application #{applicationId.id}. Check the submitted details before creating the account.</p>}
             <form className={styles.form} onSubmit={handleCreateTeacherSubmit}>
               <div className={styles.criteriaCard}>
                 <div className={styles.criteriaCardHead}>
@@ -3346,11 +3376,12 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {active === "createStudent" && (
+        {active === "createStudent" && applicationId?.role === 'student' && (
           <section className={styles.card}>
             <div className={styles.cardHead}>
               <h2>Create Student Account</h2>
             </div>
+            {applicationId?.role === 'student' && <p>Reviewing application #{applicationId.id}. Enter the trial evaluation and review the match before creating the account.</p>}
             <form className={styles.form} onSubmit={handleCreateStudentSubmit}>
               <div className={styles.grid2}>
                 <div>

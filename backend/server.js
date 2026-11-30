@@ -1619,6 +1619,7 @@ const limitContactSubmissions = createRateLimiter({
   store: createDbStore({ pool }),
   message: "Too many contact form submissions. Please wait a few minutes and try again.",
 });
+const limitApplications = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10, store: createDbStore({ pool }), message: "Too many applications. Please try again later." });
 // The trial-notes insights call. Rate limited for the same reason the resume one
 // is: every accepted request costs a Gemini call, and the ceiling is the only
 // thing that actually bounds the spend.
@@ -3672,6 +3673,7 @@ async function encryptExistingPlaintextMessages() {
  * sequence, just one that survives a failure.
  */
 const SCHEMA_STEPS = [
+  ["applications table", () => pool.query(`CREATE TABLE IF NOT EXISTS applications (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, role VARCHAR(10) NOT NULL, email VARCHAR(254) NOT NULL, payload JSON NOT NULL, status VARCHAR(16) NOT NULL DEFAULT 'pending', created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX applications_status (status, created_at))`)],
   ["assignment attempt columns", ensureAssignmentAttemptColumns],
   ["assignment attachment columns", ensureAssignmentAttachmentColumns],
   ["assignment archive column", ensureAssignmentArchiveColumn],
@@ -4715,6 +4717,38 @@ async function insertUploadFiles(connection, assignmentId, ownerType, ownerId, f
 }
 
 // ---------- courses ----------
+app.post('/api/applications', limitApplications, async (req, res) => {
+  try {
+    const { role, firstName, lastName, email, country, birthDate, courseIds, courseId, specialization, teachingStyle, idealStudentPace, experienceYears, bio, teachesChildren, aiCriteria, preferredSchedule } = req.body || {};
+    const textOk = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+    const validList = v => Array.isArray(v) && v.length <= 20 && v.every(x => typeof x === 'string' && x.length <= 80);
+    if (!['student', 'teacher'].includes(role) || !textOk(firstName, 100) || !textOk(lastName, 100) || !textOk(email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !textOk(country, 100) || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate || '') || Number.isNaN(Date.parse(birthDate)) || birthDate > new Date().toISOString().slice(0, 10)) return res.status(400).json({ message: 'Please check your personal details.' });
+    const ids = role === 'teacher' ? courseIds : [courseId];
+    if (!validList(ids) || !ids.length || ids.some(id => !/^\d+$/.test(id))) return res.status(400).json({ message: 'Please select your course.' });
+    const [found] = await pool.query(`SELECT course_id FROM courses WHERE course_id IN (${ids.map(() => '?').join(',')})`, ids);
+    if (found.length !== new Set(ids).size) return res.status(400).json({ message: 'Please select valid courses.' });
+    let details;
+    if (role === 'teacher') {
+      if (![specialization, teachingStyle, idealStudentPace].every(validList) || !/^\d{1,2}$/.test(String(experienceYears)) || typeof teachesChildren !== 'boolean' || typeof bio !== 'string' || bio.length > 2000) return res.status(400).json({ message: 'Please check your teaching profile.' });
+      details = { courseIds: ids, specialization, teachingStyle, idealStudentPace, experienceYears, bio, teachesChildren };
+    } else {
+      if (!aiCriteria || !['learningGoal', 'focusArea', 'learningStyle', 'pace'].every(k => validList(aiCriteria[k])) || !preferredSchedule || !validList(preferredSchedule.days) || preferredSchedule.days.some(d => !/^[0-6]$/.test(d)) || !['', 'morning', 'afternoon', 'evening'].includes(preferredSchedule.period)) return res.status(400).json({ message: 'Please check your learning preferences.' });
+      details = { courseId, aiCriteria: Object.fromEntries(['learningGoal', 'focusArea', 'learningStyle', 'pace'].map(k => [k, aiCriteria[k]])), preferredSchedule: { days: preferredSchedule.days, period: preferredSchedule.period } };
+    }
+    const payload = { firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), country: country.trim(), birthDate, ...details };
+    await pool.query('INSERT INTO applications (role, email, payload) VALUES (?, ?, ?)', [role, payload.email, JSON.stringify(payload)]);
+    res.status(201).json({ message: 'Your application was submitted for review.' });
+  } catch (err) { console.error('Application submission error:', err); res.status(500).json({ message: 'Could not submit your application.' }); }
+});
+app.get('/api/admin/applications', requireAdminSession, async (_req, res) => {
+  try { const [rows] = await pool.query("SELECT id, role, payload, status, created_at FROM applications WHERE status = 'pending' ORDER BY created_at DESC LIMIT 200"); res.json(rows.map(row => ({ ...row, payload: typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload }))); }
+  catch (err) { console.error('Applications list error:', err); res.status(500).json({ message: 'Could not load applications.' }); }
+});
+app.patch('/api/admin/applications/:id', requireAdminSession, async (req, res) => {
+  if (!/^\d+$/.test(req.params.id) || !['processed', 'rejected'].includes(req.body?.status)) return res.status(400).json({ message: 'Invalid application update.' });
+  try { const [result] = await pool.query("UPDATE applications SET status = ? WHERE id = ? AND status = 'pending'", [req.body.status, req.params.id]); if (!result.affectedRows) return res.status(404).json({ message: 'Pending application not found.' }); res.json({ message: 'Application updated.' }); }
+  catch (err) { console.error('Application update error:', err); res.status(500).json({ message: 'Could not update application.' }); }
+});
 app.get("/api/courses", async (_req, res) => {
   const [rows] = await pool.query("SELECT course_id, course_name FROM courses ORDER BY course_name");
   res.json({ courses: rows });

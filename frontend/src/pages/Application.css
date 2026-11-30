@@ -1,0 +1,10 @@
+.application-page { max-width: 850px; margin: 3rem auto; padding: 2rem; color: #173c2c; background: white; border: 1px solid #d7e5da; border-radius: 16px; }
+.application-page form { display: grid; gap: 1rem; }
+.application-page label:not(.application-choice) { display: grid; gap: .35rem; font-weight: 600; }
+.application-page input:not([type=checkbox]):not([type=radio]), .application-page select, .application-page textarea { width: 100%; padding: .7rem; border: 1px solid #b8cdbb; border-radius: 8px; background: white; }
+.application-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 1rem; }
+.application-page fieldset { border: 1px solid #d7e5da; border-radius: 10px; padding: 1rem; }
+.application-page legend { font-weight: 700; }
+.application-choice { display: inline-flex; align-items: center; gap: .4rem; margin: .4rem 1rem .4rem 0; }
+.application-page button { background: #285b3f; color: white; border: 0; border-radius: 8px; padding: .8rem 1rem; cursor: pointer; }
+.application-message { background: #edf6ee; padding: 1rem; border-radius: 8px; }

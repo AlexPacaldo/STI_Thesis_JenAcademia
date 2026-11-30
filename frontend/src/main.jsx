@@ -8,6 +8,7 @@ import { clearStoredUser } from "./utils/sessionUser.js";
 import "./index.css";
 
 const Homepage = lazy(() => import("./pages/homepage.jsx"));
+const Application = lazy(() => import("./pages/Application.jsx"));
 const Login = lazy(() => import("./pages/login.jsx"));
 const SetupAccount = lazy(() => import("./pages/SetupAccount.jsx"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword.jsx"));
@@ -40,6 +41,7 @@ const router = createBrowserRouter([
     element: <App />,                 // layout (Header/Footer)
     children: [
       { index: true, element: <Page><Homepage /></Page> },  // renders at "/"
+      { path: "apply", element: <Page><Application /></Page> },
       { path: "login", element: <Page><Login /></Page> },
       { path: "setup-account/:token", element: <Page><SetupAccount /></Page> },
       { path: "forgot-password", element: <Page><ForgotPassword /></Page> },

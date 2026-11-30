@@ -17,7 +17,7 @@ import { API_BASE_URL } from "./utils/api.js";
 const IDLE_TIMEOUT_MS = 5 * 60 * 60 * 1000; // 5 hours
 const ACCOUNT_STATUS_CHECK_MS = 60 * 1000;
 const LINE_STATUS_TIMEOUT_MS = 15 * 1000;
-const PUBLIC_PATHS = ["/", "/login", "/setup-account", "/forgot-password", "/reset-password"];
+const PUBLIC_PATHS = ["/", "/apply", "/login", "/setup-account", "/forgot-password", "/reset-password"];
 const ACTIVITY_EVENTS = ["mousemove", "mousedown", "keydown", "touchstart", "scroll"];
 
 function isProfileComplete(user) {
@@ -352,7 +352,7 @@ function App() {
     setIsSidebarOpen(false);
   }, [location.pathname, location.search]);
 
-  const hideHeaderPaths = ["/", "/login", "/setup-account", "/forgot-password", "/reset-password"];
+  const hideHeaderPaths = ["/", "/apply", "/login", "/setup-account", "/forgot-password", "/reset-password"];
   const currentUser = readStoredUser();
   const currentRole = getRole(currentUser);
   const currentUserId = getUserId(currentUser);
