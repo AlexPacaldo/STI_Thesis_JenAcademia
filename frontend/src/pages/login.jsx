@@ -52,6 +52,7 @@ export default function Login() {
         isSuperAdmin: data.user.isSuperAdmin,
         profileCompleted: data.user.profileCompleted,
         passwordChanged: data.user.passwordChanged,
+        studentSetupStatus: data.user.studentSetupStatus,
         profileImageUrl: data.user.profileImageUrl,
         assignedTeacherId: data.user.assignedTeacherId || null,
         timezone: data.user.timezone,

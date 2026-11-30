@@ -73,6 +73,7 @@ function mapUser(u = {}) {
     status: u.status ?? "active",
     profileCompleted: !!(u.profileCompleted ?? u.profile_completed ?? false),
     passwordChanged: !!(u.passwordChanged ?? u.password_changed ?? false),
+    studentSetupStatus: Number(u.studentSetupStatus ?? u.student_setup_status ?? 0),
     profileImageUrl: u.profileImageUrl ?? u.profile_image_url ?? "",
     assignedTeacherId: u.assignedTeacherId ?? u.assigned_teacher_id ?? null,
     createdAt: u.createdAt ?? u.created_at ?? null,
@@ -88,6 +89,7 @@ function toStoredUser(user) {
     role: user.role,
     profileCompleted: user.profileCompleted,
     passwordChanged: user.passwordChanged,
+    studentSetupStatus: user.studentSetupStatus,
     profileImageUrl: user.profileImageUrl,
     assignedTeacherId: user.assignedTeacherId,
     timezone: user.timezone,
@@ -197,6 +199,7 @@ export default function Account() {
   const [pictureError, setPictureError] = useState("");
   const [isProfileIncomplete, setIsProfileIncomplete] = useState(false);
   const [firstSetupStep, setFirstSetupStep] = useState(0);
+  const [studentSetupStep, setStudentSetupStep] = useState(null);
   const [firstSetupFinished, setFirstSetupFinished] = useState(false);
   const [lineSetupRequired, setLineSetupRequired] = useState(false);
   const [lineCheckError, setLineCheckError] = useState("");
@@ -385,6 +388,7 @@ export default function Account() {
       setProfileEditing(true);
       setPasswordEditing(false);
       setFirstSetupStep(refreshed.profileImageUrl ? 1 : 0);
+      if (refreshed.studentSetupStatus === 1) setStudentSetupStep(current => current ?? (refreshed.passwordChanged ? 1 : 0));
     } else {
       setProfileEditing(false);
       setPasswordEditing(false);
@@ -454,7 +458,7 @@ export default function Account() {
   }, [navigate, storedUser]);
 
   useEffect(() => {
-    if (!user?.id || user.role !== "student") return undefined;
+    if (!user?.id || user.role !== "student" || (user.studentSetupStatus === 1 && !user.passwordChanged)) return undefined;
     let ignore = false;
     setLineCheckError("");
     setLineState({ loading: true, linked: false, usable: false });
@@ -487,7 +491,7 @@ export default function Account() {
     return () => {
       ignore = true;
     };
-  }, [user?.id, user?.role, user?.profileCompleted, user?.profileImageUrl, lineCheckAttempt]);
+  }, [user?.id, user?.role, user?.profileCompleted, user?.profileImageUrl, user?.studentSetupStatus, user?.passwordChanged, lineCheckAttempt]);
 
   useEffect(() => {
     return () => {
@@ -869,6 +873,38 @@ export default function Account() {
       if (!blob) return;
       uploadProfilePicture(blob);
     }, "image/png", 0.95);
+  }
+
+  async function setStudentInitialPassword(event) {
+    event.preventDefault();
+    if (pwd.next.length < 8 || new TextEncoder().encode(pwd.next).length > 72) { notify('Use at least 8 characters and no more than 72 UTF-8 bytes.', 'error'); return; }
+    if (pwd.next !== pwd.confirm) { notify('The new passwords do not match.', 'error'); return; }
+    setPwdSaving(true);
+    try {
+      await axios.put(`${API}/api/users/${user.id}/password`, { current: pwd.current, next: pwd.next });
+      setPwd({ current: '', next: '', confirm: '' });
+      await loadUser(user.id);
+      setStudentSetupStep(1);
+      notify('Password updated.', 'success');
+    } catch (err) { notify(err?.response?.data?.message || 'Could not update your password.', 'error'); }
+    finally { setPwdSaving(false); }
+  }
+
+  async function finishStudentSetup() {
+    setSaving(true);
+    try {
+      await axios.post(`${API}/api/users/${user.id}/student-setup`);
+      await loadUser(user.id);
+      setFirstSetupFinished(true);
+    } catch (err) { notify(err?.response?.data?.message || 'Could not finish setup.', 'error'); }
+    finally { setSaving(false); }
+  }
+
+  function renderStudentInitialSetup() {
+    const step = studentSetupStep ?? (user.passwordChanged ? 1 : 0);
+    if (step === 0 && !user.passwordChanged) return <section className={styles.firstSetupCard}><p className={styles.firstSetupStep}>Step 1 of 3</p><h1>Set your password</h1><p>Use the temporary password from your administrator and choose a new password.</p><form className={styles.firstSetupForm} onSubmit={setStudentInitialPassword}><label><span>Temporary password</span><PasswordInput label="temporary password" value={pwd.current} onChange={e => setPwd({...pwd, current:e.target.value})} autoComplete="current-password" required /></label><label><span>New password</span><PasswordInput label="new password" value={pwd.next} onChange={e => setPwd({...pwd, next:e.target.value})} autoComplete="new-password" required /></label><label><span>Confirm new password</span><PasswordInput label="confirm new password" value={pwd.confirm} onChange={e => setPwd({...pwd, confirm:e.target.value})} autoComplete="new-password" required /></label><button className={styles.firstSetupPrimary} disabled={pwdSaving}>{pwdSaving ? 'Saving...' : 'Set password'}</button></form></section>;
+    if (step < 2) return <section className={styles.firstSetupCard}><p className={styles.firstSetupStep}>Step 2 of 3</p><h1>Add a profile picture</h1><p>This is optional. You can add or change your picture later.</p>{user.profileImageUrl && <AuthenticatedImage className={styles.firstSetupAvatar} src={user.profileImageUrl} alt="Your profile" />}<div className={styles.firstSetupActions}><button type="button" className={styles.firstSetupSecondary} onClick={chooseProfilePicture} disabled={pictureUploading}>{user.profileImageUrl ? 'Change picture' : 'Choose picture'}</button><button type="button" className={styles.firstSetupPrimary} disabled={pictureUploading} onClick={() => setStudentSetupStep(2)}>{user.profileImageUrl ? 'Continue' : 'Skip for now'}</button></div>{pictureUploading && <p role="status">Saving your picture...</p>}</section>;
+    return <section className={styles.firstSetupCard}><p className={styles.firstSetupStep}>Step 3 of 3</p><h1>Connect LINE</h1><p>Connect LINE to receive class reminders.</p><LineConnectCard userId={user.id} required showHeader={false} onStateChange={handleLineState} /><div className={styles.firstSetupActions}><button type="button" className={styles.firstSetupSecondary} onClick={() => setStudentSetupStep(1)}>Back</button><button type="button" className={styles.firstSetupPrimary} disabled={!lineReady || saving} onClick={finishStudentSetup}>{saving ? 'Finishing...' : 'Finish setup'}</button></div></section>;
   }
 
   function renderFirstProfileSetup() {
@@ -1810,7 +1846,9 @@ export default function Account() {
       </section>}
       {pictureError && <p className={styles.fieldError} role="alert">{pictureError}</p>}
       <div className={styles.accountPage}>
-        {firstSetupActive ? (
+        {user.studentSetupStatus === 1 ? (
+          renderStudentInitialSetup()
+        ) : firstSetupActive ? (
           renderFirstProfileSetup()
         ) : user.role === "student" ? (
           renderStudentAccount()

@@ -579,6 +579,7 @@ export default function AdminDashboard() {
   const [selectedProof, setSelectedProof] = useState(null);
   const [adminConfirm, setAdminConfirm] = useState(null);
   const [studentAccountModal, setStudentAccountModal] = useState(null);
+  const [studentCredentials, setStudentCredentials] = useState(null);
   // Shown when the clipboard is unusable, so the link can still be copied by hand.
   // Replaces a window.prompt, which DESIGN_LANGUAGE.md does not permit and which
   // is unusable on touch anyway.
@@ -1104,12 +1105,10 @@ export default function AdminDashboard() {
         ...payload,
         preferredSchedule: preferredScheduleForDuration(payload.preferredSchedule, payload.classDuration),
       }); // creates student
+      if (response.data?.temporaryPassword) setStudentCredentials({ email: payload.email, password: response.data.temporaryPassword });
       if (applicationId?.role === 'student' && applicationId.email.toLowerCase() === payload.email.trim().toLowerCase()) await finishApplication(applicationId.id, 'processed');
-      if (response.data?.inviteEmailSent) {
-        notify("Student created and setup invite sent to their email.", "success");
-      } else {
-        notify("Student created. Setup invite was prepared, but email was not sent. Check email settings.", "warning");
-      }
+      if (response.data?.temporaryPassword) notify("Student created. Share the temporary password securely.", "success");
+      else notify("Student created, but no temporary password was returned. Check account management before retrying.", "warning");
       setSForm({
         firstName: "",
         lastName: "",
@@ -4730,6 +4729,9 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+        </ModalPortal>
+        <ModalPortal>
+        {studentCredentials && <div style={{position:'fixed', inset:0, background:'rgba(15,23,42,.6)', display:'flex', alignItems:'center', justifyContent:'center', padding:24, zIndex:1300}}><section role="dialog" aria-modal="true" aria-labelledby="student-credentials-title" style={{background:'#fff', borderRadius:18, padding:24, width:'min(520px, 100%)'}}><h2 id="student-credentials-title">Student sign-in details</h2><p>Share these details with the student through a private, school-approved channel. This temporary password is shown only now.</p><p><strong>Email:</strong> {studentCredentials.email}</p><label htmlFor="student-temporary-password">Temporary password</label><input id="student-temporary-password" readOnly value={studentCredentials.password} onFocus={e => e.target.select()} style={{width:'100%', margin:'8px 0'}} /><p>The student must choose a new password when they sign in.</p><button type="button" onClick={async () => { try { await navigator.clipboard.writeText(studentCredentials.password); notify('Temporary password copied.', 'success'); } catch { notify('Select the password above to copy it.', 'warning'); } }}>Copy password</button>{' '}<button type="button" onClick={() => setStudentCredentials(null)}>Done</button></section></div>}
         </ModalPortal>
         <ModalPortal>
         {studentAccountModal && (

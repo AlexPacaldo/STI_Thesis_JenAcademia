@@ -142,6 +142,7 @@ import {
 import { mergeInsights } from "./matchInsights.js";
 import { suggestTrialScores, MAX_TRIAL_NOTES_LENGTH } from "./trialEvaluation.js";
 import { isValidApplicationPackage } from "./applicationPackage.js";
+import { createStudentTemporaryPassword, studentSetupRouteAllowed } from "./studentSetup.js";
 
 dotenv.config();
 
@@ -990,7 +991,7 @@ async function authenticateSession(req, res) {
 
   try {
     const [rows] = await pool.query(
-      `SELECT user_id, first_name, last_name, role, status, is_super_admin
+      `SELECT user_id, first_name, last_name, role, status, is_super_admin, student_setup_status, password_changed
        FROM users
        WHERE user_id = ?
        LIMIT 1`,
@@ -1025,6 +1026,8 @@ async function authenticateSession(req, res) {
       firstName: account.first_name,
       lastName: account.last_name,
       isSuperAdmin: Boolean(account.is_super_admin),
+      studentSetupStatus: Number(account.student_setup_status || 0),
+      passwordChanged: Boolean(account.password_changed),
     };
     return req.session;
   } catch (err) {
@@ -1036,7 +1039,13 @@ async function authenticateSession(req, res) {
 
 /** Any signed-in account, whatever its role. */
 async function requireSession(req, res, next) {
-  if (!(await authenticateSession(req, res))) return;
+  const session = await authenticateSession(req, res);
+  if (!session) return;
+  if (session.role === 'student' && session.studentSetupStatus === 1) {
+    const path = req.originalUrl.split('?')[0];
+    const allowed = studentSetupRouteAllowed({ userId: session.userId, passwordChanged: session.passwordChanged, method: req.method, path });
+    if (!allowed) return res.status(403).json({ code: 'STUDENT_SETUP_REQUIRED', message: 'Complete your account setup first.' });
+  }
   next();
 }
 
@@ -3328,7 +3337,9 @@ async function refreshProfileCompletion(userId) {
      SET profile_completed = (
        first_name IS NOT NULL AND TRIM(first_name) <> ''
        AND timezone IS NOT NULL AND TRIM(timezone) <> ''
-       AND profile_image_url IS NOT NULL AND TRIM(profile_image_url) <> ''
+       AND CASE WHEN role = 'student' AND student_setup_status = 1 THEN FALSE
+                WHEN role = 'student' AND student_setup_status = 2 THEN password_changed = TRUE
+                ELSE profile_image_url IS NOT NULL AND TRIM(profile_image_url) <> '' END
      )
      WHERE user_id = ?`,
     [userId]
@@ -3341,7 +3352,9 @@ async function refreshAllProfileCompletion() {
      SET profile_completed = (
        first_name IS NOT NULL AND TRIM(first_name) <> ''
        AND timezone IS NOT NULL AND TRIM(timezone) <> ''
-       AND profile_image_url IS NOT NULL AND TRIM(profile_image_url) <> ''
+       AND CASE WHEN role = 'student' AND student_setup_status = 1 THEN FALSE
+                WHEN role = 'student' AND student_setup_status = 2 THEN password_changed = TRUE
+                ELSE profile_image_url IS NOT NULL AND TRIM(profile_image_url) <> '' END
      )`
   );
 }
@@ -3675,6 +3688,7 @@ async function encryptExistingPlaintextMessages() {
  * sequence, just one that survives a failure.
  */
 const SCHEMA_STEPS = [
+  ["student setup status column", async () => { if (!(await columnExists('users', 'student_setup_status'))) await pool.query('ALTER TABLE users ADD COLUMN student_setup_status TINYINT NOT NULL DEFAULT 0'); }],
   ["applications table", () => pool.query(`CREATE TABLE IF NOT EXISTS applications (id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, role VARCHAR(10) NOT NULL, email VARCHAR(254) NOT NULL, payload JSON NOT NULL, status VARCHAR(16) NOT NULL DEFAULT 'pending', created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX applications_status (status, created_at))`)],
   ["assignment attempt columns", ensureAssignmentAttemptColumns],
   ["assignment attachment columns", ensureAssignmentAttachmentColumns],
@@ -5107,7 +5121,7 @@ app.post("/api/login", limitLoginAttempts, async (req, res) => {
 
     // Look up the user by email
     const [rows] = await pool.query(
-      `SELECT user_id, first_name, last_name, email, contact_number AS contact, password_hash, role, status, profile_completed, password_changed, profile_image_url, country, birth_date, timezone, is_super_admin, failed_login_count, locked_until
+      `SELECT user_id, first_name, last_name, email, contact_number AS contact, password_hash, role, status, profile_completed, password_changed, profile_image_url, country, birth_date, timezone, is_super_admin, failed_login_count, locked_until, student_setup_status
        FROM users
        WHERE email = ?
        LIMIT 1`,
@@ -5213,6 +5227,7 @@ app.post("/api/login", limitLoginAttempts, async (req, res) => {
         timezone: normalizeTimezone(user.timezone),
         profileCompleted: completion?.profile_completed,
         passwordChanged: completion?.password_changed,
+        studentSetupStatus: Number(user.student_setup_status || 0),
         profileImageUrl: completion?.profile_image_url,
         assignedTeacherId,
       }
@@ -5638,7 +5653,7 @@ app.get("/api/users/:id", requireSession, async (req, res) => {
     await refreshProfileCompletion(req.params.id);
     const [rows] = await pool.query(
       `SELECT u.user_id, u.first_name, u.last_name, u.email, u.contact_number AS contact, u.country, u.birth_date, u.profile_image_url, u.timezone, u.role, u.status,
-              u.profile_completed, u.password_changed, u.created_at,
+              u.profile_completed, u.password_changed, u.student_setup_status, u.created_at,
               sp.assigned_teacher_id
        FROM users u
        LEFT JOIN student_profiles sp ON sp.user_id = u.user_id
@@ -5753,6 +5768,7 @@ app.get("/api/users/:id", requireSession, async (req, res) => {
         createdAt: u.created_at,
         profileCompleted: u.profile_completed,
         passwordChanged: u.password_changed,
+        studentSetupStatus: Number(u.student_setup_status || 0),
         assignedTeacherId: u.assigned_teacher_id || null,
         roleDetails,
       },
@@ -6110,6 +6126,7 @@ app.put("/api/users/:id/password", requireSession, async (req, res) => {
     const match = await bcrypt.compare(current, user.password_hash);
     if (!match)
       return res.status(400).json({ message: "Current password is incorrect. Please try again.", code: "INCORRECT_PASSWORD" });
+    if (req.session.studentSetupStatus === 1 && !req.session.passwordChanged && await bcrypt.compare(next, user.password_hash)) return res.status(400).json({ message: 'Choose a new password different from your temporary password.' });
 
     // Hash new password
     const newHash = await bcrypt.hash(next, 10);
@@ -6124,6 +6141,16 @@ app.put("/api/users/:id/password", requireSession, async (req, res) => {
     console.error("PUT /api/users/:id/password error:", err);
     res.status(500).json({ message: "Could not change password" });
   }
+});
+
+app.post('/api/users/:id/student-setup', requireSession, async (req, res) => {
+  if (!sessionMayActFor(req, req.params.id) || req.session.role !== 'student') return res.status(403).json({ message: 'You can only complete your own setup.' });
+  try {
+    const [result] = await pool.query("UPDATE users SET student_setup_status = 2 WHERE user_id = ? AND role = 'student' AND student_setup_status = 1 AND password_changed = TRUE AND line_user_id IS NOT NULL", [req.params.id]);
+    if (!result.affectedRows) return res.status(400).json({ message: 'Set your password and connect LINE before finishing setup.' });
+    await refreshProfileCompletion(req.params.id);
+    res.json({ message: 'Account setup complete.' });
+  } catch (err) { console.error('Student setup error:', err); res.status(500).json({ message: 'Could not finish account setup.' }); }
 });
 
 //ADMIN
@@ -6390,8 +6417,9 @@ app.post("/api/admin/users", requireAdminSession, async (req, res) => {
     }
 
     const defaultPassword = role === "teacher" ? "teacher" : "student";
-    const initialPassword = ["student", "teacher"].includes(role)
-      ? crypto.randomBytes(32).toString("hex")
+    const initialPassword = role === 'student'
+      ? createStudentTemporaryPassword()
+      : role === 'teacher' ? crypto.randomBytes(32).toString("hex")
       : password || defaultPassword;
     const hash = await bcrypt.hash(initialPassword, 10);
     
@@ -6401,8 +6429,8 @@ app.post("/api/admin/users", requireAdminSession, async (req, res) => {
     const detectedTimezone = timezoneFromCountry(normalizedCountry);
 
     const [ins] = await pool.query(`
-      INSERT INTO users (email, password_hash, first_name, last_name, contact_number, country, birth_date, timezone, role, profile_completed)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO users (email, password_hash, first_name, last_name, contact_number, country, birth_date, timezone, role, profile_completed, student_setup_status, password_changed)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       email,
       hash,
@@ -6414,6 +6442,8 @@ app.post("/api/admin/users", requireAdminSession, async (req, res) => {
       detectedTimezone,
       role,
       profileCompleted,
+      role === 'student' ? 1 : 0,
+      false,
     ]);
 
     const userId = ins.insertId;
@@ -6509,7 +6539,7 @@ app.post("/api/admin/users", requireAdminSession, async (req, res) => {
 
     }
 
-    if (["student", "teacher"].includes(role)) {
+    if (role === "teacher") {
       setupInvite = await createAccountSetupInvite(pool, userId);
       try {
         inviteEmailResult = await sendAccountSetupInviteEmail({
@@ -6525,11 +6555,13 @@ app.post("/api/admin/users", requireAdminSession, async (req, res) => {
       }
     }
 
+    if (role === 'student') res.set('Cache-Control', 'no-store');
     res.json({
-      message: ["student", "teacher"].includes(role)
+      message: role === 'student' ? 'Student account created with a temporary password' : role === 'teacher'
         ? `${role.charAt(0).toUpperCase() + role.slice(1)} account created and setup invite prepared`
         : `${role.charAt(0).toUpperCase() + role.slice(1)} account created`,
       userId,
+      temporaryPassword: role === 'student' ? initialPassword : undefined,
       // Echoed back so the client can confirm the level the server computed from
       // the scores rather than the one it predicted.
       proficiencyLevel: studentLevelEvaluation?.level || null,
