@@ -446,13 +446,13 @@ export default function AdminDashboard() {
     assessmentRequestRef.current += 1;
     setAssessmentLoading(false);
     setAssessmentMode('automatic');
-    setApplicationId({ id: application.id, role: application.role, email: application.payload.email });
+    setApplicationId({ id: application.id, role: application.role, email: application.payload.email, hasPackage: Boolean(application.payload.classesAvailed && application.payload.classDuration) });
     setAiRecommendation(null);
     if (application.role === 'teacher') {
       setTForm({ firstName:'', lastName:'', email:'', country:'', birthDate:'', specialization:[], specializationOther:'', experienceYears:'', teachingStyle:[], teachingStyleOther:'', idealStudentPace:[], idealStudentPaceOther:'', bio:'', courseIds:[], teachesChildren:false, ...p });
       goToTab('createTeacher');
     } else {
-      setSForm({ firstName:'', lastName:'', email:'', country:'', birthDate:'', trialNotes:'', teacherId:'', courseId:'', classesAvailed:'', classDuration:'50', levelScores:createEmptyLevelScores(), aiCriteria:createEmptyCriteria(), learningGoalOther:'', focusAreaOther:'', learningStyleOther:'', paceOther:'', preferredSchedule:createEmptyPreferredSchedule(), ...p });
+      setSForm({ firstName:'', lastName:'', email:'', country:'', birthDate:'', trialNotes:'', teacherId:'', courseId:'', classesAvailed:'', classDuration:'', levelScores:createEmptyLevelScores(), aiCriteria:createEmptyCriteria(), learningGoalOther:'', focusAreaOther:'', learningStyleOther:'', paceOther:'', preferredSchedule:createEmptyPreferredSchedule(), ...p });
       goToTab('createStudent');
     }
     notify('Application loaded. Review the details before creating the account.', 'success');
@@ -1415,6 +1415,10 @@ export default function AdminDashboard() {
   async function analyzeStudentMatch() {
     if (!sForm.courseId) {
       notify("Please select the student's course before analyzing.", "error");
+      return;
+    }
+    if (!['25', '50'].includes(String(sForm.classDuration))) {
+      notify('Choose the class duration before analyzing teacher availability.', 'error');
       return;
     }
 
@@ -3302,6 +3306,8 @@ export default function AdminDashboard() {
                     ["Email", sForm.email],
                     ["Country", sForm.country],
                     ["Birthday", sForm.birthDate],
+                    ["Class package", sForm.classesAvailed ? `${sForm.classesAvailed} classes` : "Not supplied"],
+                    ["Class duration", sForm.classDuration ? `${sForm.classDuration} minutes` : "Not supplied"],
                     ["Course", courses.find((course) => String(course.course_id) === String(sForm.courseId))?.course_name || "Loading course?"],
                   ].map(([label, value]) => (
                     <div key={label}><dt style={{ fontWeight: 600 }}>{label}</dt><dd style={{ margin: "4px 0 12px" }}>{value || "Not provided"}</dd></div>
@@ -3673,68 +3679,14 @@ export default function AdminDashboard() {
                 </div>
               </div>
               <br />
-              <div style={{ borderTop: "1px solid #e0e0e0", paddingTop: "20px", marginTop: "20px" }}>
-                <div style={{ display: "flex", alignItems: "center", marginBottom: "8px" }}>
-                  <span style={{ fontSize: "1.3em", marginRight: "8px" }}><i className="bi bi-bar-chart" aria-hidden="true" /></span>
-                  <h3 style={{ margin: "0", fontSize: "1.1em", color: "#333", fontWeight: "600" }}>Class Package Information</h3>
-                </div>
-                <p style={{ margin: "0 0 12px 0", fontSize: "0.9em", color: "#666", lineHeight: "1.5" }}>
-                  Specify the number of classes this student has purchased or availed in their package. This helps track their remaining classes and package utilization.
-                </p>
+              {!applicationId.hasPackage && <section style={{ borderTop: "1px solid #e0e0e0", paddingTop: 20, marginTop: 20 }}>
+                <h3>Class package for an earlier application</h3>
+                <p>This application was submitted before package choices were added. Confirm the student's package before creating the account.</p>
                 <div className={styles.responsiveFormGrid}>
-                  <div>
-                    <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#333" }}>Number of Classes Availed</label>
-                    <select
-                      value={sForm.classesAvailed}
-                      onChange={(e)=>setSForm({...sForm, classesAvailed:e.target.value})}
-                      style={{
-                        width: "100%",
-                        padding: "10px",
-                        border: "1px solid #d0d0d0",
-                        borderRadius: "6px",
-                        fontFamily: "inherit",
-                        fontSize: "0.9em",
-                        background: "#fff",
-                        boxSizing: "border-box"
-                      }}
-                    >
-                      <option value="">Select Number of Classes</option>
-                      <option value="10">10</option>
-                      <option value="15">15</option>
-                      <option value="20">20</option>
-                    </select>
-                    <div style={{ marginTop: "8px", fontSize: "0.85em", color: "#666" }}>
-                      This information will be stored with the student's profile for tracking purposes.
-                    </div>
-                  </div>
-                  <div>
-                    <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#333" }}>Class Duration</label>
-                    <select
-                      value={sForm.classDuration}
-                      onChange={(e) => {
-                        setSForm({ ...sForm, classDuration: e.target.value });
-                        setAiRecommendation(null);
-                      }}
-                      style={{
-                        width: "100%",
-                        padding: "10px",
-                        border: "1px solid #d0d0d0",
-                        borderRadius: "6px",
-                        fontFamily: "inherit",
-                        fontSize: "0.9em",
-                        background: "#fff",
-                        boxSizing: "border-box"
-                      }}
-                    >
-                      <option value="25">25 minutes</option>
-                      <option value="50">50 minutes</option>
-                    </select>
-                    <div style={{ marginTop: "8px", fontSize: "0.85em", color: "#666" }}>
-                      Future bookings for this package will use this duration.
-                    </div>
-                  </div>
+                  <label>Number of classes<select required value={sForm.classesAvailed} onChange={e => setSForm({...sForm, classesAvailed:e.target.value})}><option value="">Select number of classes</option><option value="10">10 classes</option><option value="15">15 classes</option><option value="20">20 classes</option></select></label>
+                  <label>Class duration<select required value={sForm.classDuration} onChange={e => { setSForm({...sForm, classDuration:e.target.value}); setAiRecommendation(null); }}><option value="">Select class duration</option><option value="25">25 minutes</option><option value="50">50 minutes</option></select></label>
                 </div>
-              </div>
+              </section>}
               <br />
               <button className={styles.primary} disabled={loading || assessmentLoading}>
                 {loading ? "Creating..." : "Create Student"}

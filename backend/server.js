@@ -141,6 +141,7 @@ import {
 } from "./teacherResumeParser.js";
 import { mergeInsights } from "./matchInsights.js";
 import { suggestTrialScores, MAX_TRIAL_NOTES_LENGTH } from "./trialEvaluation.js";
+import { isValidApplicationPackage } from "./applicationPackage.js";
 
 dotenv.config();
 
@@ -4720,7 +4721,7 @@ async function insertUploadFiles(connection, assignmentId, ownerType, ownerId, f
 // ---------- courses ----------
 app.post('/api/applications', limitApplications, async (req, res) => {
   try {
-    const { role, firstName, lastName, email, country, birthDate, courseIds, courseId, specialization, teachingStyle, idealStudentPace, experienceYears, bio, teachesChildren, aiCriteria, preferredSchedule } = req.body || {};
+    const { role, firstName, lastName, email, country, birthDate, courseIds, courseId, specialization, teachingStyle, idealStudentPace, experienceYears, bio, teachesChildren, aiCriteria, preferredSchedule, classesAvailed, classDuration } = req.body || {};
     const textOk = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
     const validList = v => Array.isArray(v) && v.length <= 20 && v.every(x => typeof x === 'string' && x.length <= 80);
     if (!['student', 'teacher'].includes(role) || !textOk(firstName, 100) || !textOk(lastName, 100) || !textOk(email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !textOk(country, 100) || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate || '') || Number.isNaN(Date.parse(birthDate)) || birthDate > new Date().toISOString().slice(0, 10)) return res.status(400).json({ message: 'Please check your personal details.' });
@@ -4734,7 +4735,9 @@ app.post('/api/applications', limitApplications, async (req, res) => {
       details = { courseIds: ids, specialization, teachingStyle, idealStudentPace, experienceYears, bio, teachesChildren };
     } else {
       if (!aiCriteria || !['learningGoal', 'focusArea', 'learningStyle', 'pace'].every(k => validList(aiCriteria[k])) || !preferredSchedule || !validList(preferredSchedule.days) || preferredSchedule.days.some(d => !/^[0-6]$/.test(d)) || !['', 'morning', 'afternoon', 'evening'].includes(preferredSchedule.period)) return res.status(400).json({ message: 'Please check your learning preferences.' });
-      details = { courseId, aiCriteria: Object.fromEntries(['learningGoal', 'focusArea', 'learningStyle', 'pace'].map(k => [k, aiCriteria[k]])), preferredSchedule: { days: preferredSchedule.days, period: preferredSchedule.period } };
+      if (!isValidApplicationPackage(classesAvailed, classDuration)) return res.status(400).json({ message: 'Please select a valid class package and duration.' });
+      if (Boolean(preferredSchedule.days.length) !== Boolean(preferredSchedule.period)) return res.status(400).json({ message: 'Select both preferred days and a time of day, or leave both blank.' });
+      details = { courseId, classesAvailed, classDuration, aiCriteria: Object.fromEntries(['learningGoal', 'focusArea', 'learningStyle', 'pace'].map(k => [k, aiCriteria[k]])), preferredSchedule: { days: preferredSchedule.days, period: preferredSchedule.period } };
     }
     const payload = { firstName: firstName.trim(), lastName: lastName.trim(), email: email.trim(), country: country.trim(), birthDate, ...details };
     await pool.query('INSERT INTO applications (role, email, payload) VALUES (?, ?, ?)', [role, payload.email, JSON.stringify(payload)]);
