@@ -3388,13 +3388,36 @@ export default function AdminDashboard() {
                 </div>
               </div>
               <br />
+                <div>
+                  <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#333" }}>Trial Class Notes</label>
+                  <textarea
+                    value={sForm.trialNotes}
+                    onChange={(e)=>{
+                      setSForm({...sForm, trialNotes:e.target.value});
+                      setAiRecommendation(null);
+                    }}
+                    rows={5}
+                    placeholder="Describe the student's performance, strengths, weaknesses, communication style, learning pace, and any specific areas of focus identified during the trial class..."
+                    style={{
+                      width: "100%",
+                      padding: "12px",
+                      border: "1px solid #d0d0d0",
+                      borderRadius: "6px",
+                      fontFamily: "inherit",
+                      fontSize: "0.9em",
+                      resize: "vertical",
+                      lineHeight: "1.5",
+                      boxSizing: "border-box"
+                    }}
+                  />
+                </div>
               <div style={{ borderTop: "1px solid #e0e0e0", paddingTop: "20px", marginTop: "20px" }}>
                 <div style={{ display: "flex", alignItems: "center", marginBottom: "8px" }}>
                   <span style={{ fontSize: "1.3em", marginRight: "8px" }}><i className="bi bi-journal-text" aria-hidden="true" /></span>
                   <h3 style={{ margin: "0", fontSize: "1.1em", color: "#333", fontWeight: "600" }}>Trial Class Assessment</h3>
                 </div>
                 <p style={{ margin: "0 0 12px 0", fontSize: "0.9em", color: "#666", lineHeight: "1.5" }}>
-                  Score the student on the 5 level evaluation criteria below - the proficiency level is computed from those scores, so you no longer pick a level by hand. Then add trial notes. The matcher uses the learning preferences and class time submitted in the application. The AI matcher will prioritize teachers below 2 active students, then choose the least-loaded teacher if everyone already has 2 or more.
+                  Score the student on the 5 level evaluation criteria below - the proficiency level is computed from those scores, so you no longer pick a level by hand. The matcher uses the learning preferences and class time submitted in the application. The AI matcher will prioritize teachers below 2 active students, then choose the least-loaded teacher if everyone already has 2 or more.
                 </p>
                 <div className={styles.levelEvaluation}>
                   <div className={styles.levelEvaluationHead}>
@@ -3494,27 +3517,6 @@ export default function AdminDashboard() {
                   </div>
                 </div>
                 <div>
-                  <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#333" }}>Trial Class Notes</label>
-                  <textarea
-                    value={sForm.trialNotes}
-                    onChange={(e)=>{
-                      setSForm({...sForm, trialNotes:e.target.value});
-                      setAiRecommendation(null);
-                    }}
-                    rows={5}
-                    placeholder="Describe the student's performance, strengths, weaknesses, communication style, learning pace, and any specific areas of focus identified during the trial class..."
-                    style={{
-                      width: "100%",
-                      padding: "12px",
-                      border: "1px solid #d0d0d0",
-                      borderRadius: "6px",
-                      fontFamily: "inherit",
-                      fontSize: "0.9em",
-                      resize: "vertical",
-                      lineHeight: "1.5",
-                      boxSizing: "border-box"
-                    }}
-                  />
                   <div style={{ marginTop: "12px", textAlign: "center" }}>
                     <button
                       type="button"
