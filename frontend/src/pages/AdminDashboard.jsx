@@ -2239,35 +2239,6 @@ export default function AdminDashboard() {
     (request) => requestFilter === "all" || request.status === requestFilter
   );
 
-  const updateStudentCourse = (courseId) => {
-    const currentTeacherCanTeach = !sForm.teacherId || !courseId || teacherCourseMap[String(sForm.teacherId)]?.has(String(courseId));
-    const selectedCourseNames = courses
-      .filter((course) => String(course.course_id) === String(courseId))
-      .map((course) => course.course_name);
-
-    setSForm({
-      ...sForm,
-      courseId,
-      teacherId: currentTeacherCanTeach ? sForm.teacherId : "",
-      // Drop any learning goal / focus area that no longer applies to the new
-      // course, rather than leaving a stale value that cannot be matched.
-      aiCriteria: {
-        ...sForm.aiCriteria,
-        learningGoal: pruneSelectionToCourses(
-          sForm.aiCriteria?.learningGoal,
-          STUDENT_CRITERIA_OPTIONS.learningGoal,
-          selectedCourseNames
-        ),
-        focusArea: pruneSelectionToCourses(
-          sForm.aiCriteria?.focusArea,
-          STUDENT_CRITERIA_OPTIONS.focusArea,
-          selectedCourseNames
-        ),
-      },
-    });
-    setAiRecommendation(null);
-  };
-
   function handleCreateTeacherSubmit(e) {
     e.preventDefault();
     if (e.currentTarget && !e.currentTarget.reportValidity()) return;
@@ -3346,47 +3317,21 @@ export default function AdminDashboard() {
             </div>
             {applicationId?.role === 'student' && <p>Reviewing application #{applicationId.id}. Enter the trial evaluation and review the match before creating the account.</p>}
             <form className={styles.form} onSubmit={handleCreateStudentSubmit}>
-              <div className={styles.grid2}>
-                <div>
-                  <label>First Name</label>
-                  <input value={sForm.firstName} onChange={(e)=>setSForm({...sForm, firstName:e.target.value})} />
-                </div>
-                <div>
-                  <label>Last Name</label>
-                  <input value={sForm.lastName} onChange={(e)=>setSForm({...sForm, lastName:e.target.value})} />
-                </div>
-                <div>
-                  <label>Email</label>
-                  <input type="email" value={sForm.email} onChange={(e)=>setSForm({...sForm, email:e.target.value})} />
-                </div>
-                <div>
-                  <label>Country</label>
-                  <select value={sForm.country} onChange={(e)=>setSForm({...sForm, country:e.target.value})} required>
-                    <option value="">Select Country</option>
-                    {COUNTRY_OPTIONS.map((country) => (
-                      <option key={country} value={country}>{country}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label>Birthday</label>
-                  <input type="date" value={sForm.birthDate} onChange={(e)=>setSForm({...sForm, birthDate:e.target.value})} required />
-                </div>
-                <div>
-                  <label>Enroll in Course</label>
-                  <select
-                    value={sForm.courseId}
-                    onChange={(e)=>updateStudentCourse(e.target.value)}
-                  >
-                    <option value="">Select Course</option>
-                    {courses.map(c => (
-                      <option key={c.course_id} value={c.course_id}>
-                        {c.course_name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              <section aria-labelledby="student-application-summary" style={{ border: "1px solid #d7e5da", borderRadius: "12px", padding: "20px", background: "#f8fbf8" }}>
+                <h3 id="student-application-summary" style={{ margin: "0 0 16px" }}>Student information</h3>
+                <dl className={styles.grid2} style={{ margin: 0 }}>
+                  {[
+                    ["First name", sForm.firstName],
+                    ["Last name", sForm.lastName],
+                    ["Email", sForm.email],
+                    ["Country", sForm.country],
+                    ["Birthday", sForm.birthDate],
+                    ["Course", courses.find((course) => String(course.course_id) === String(sForm.courseId))?.course_name || "Loading course?"],
+                  ].map(([label, value]) => (
+                    <div key={label}><dt style={{ fontWeight: 600 }}>{label}</dt><dd style={{ margin: "4px 0 12px" }}>{value || "Not provided"}</dd></div>
+                  ))}
+                </dl>
+              </section>
               <br />
                 <div>
                   <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#333" }}>Trial Class Notes</label>
