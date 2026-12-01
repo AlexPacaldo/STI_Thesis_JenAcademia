@@ -2513,30 +2513,32 @@
 }
 
 .adminReportTabs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
   gap: 8px;
+  min-width: 0;
+  padding-bottom: 4px;
+  overflow-x: auto;
 }
 
 .adminReportTabs button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  justify-self: center;
-  width: max-content;
-  max-width: 100%;
-  gap: 8px;
+  flex: 0 0 auto;
+  gap: 6px;
   min-height: 42px;
-  padding: 9px 12px;
+  padding: 8px 8px;
   border: 1px solid var(--border-mid);
   border-radius: var(--radius-pill);
   background: var(--surface-raised);
   color: var(--text-mid);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
 }
@@ -3076,17 +3078,6 @@
     grid-column: 1 / -1;
   }
 
-  .adminReportTabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .adminReportTabs button {
-    justify-self: stretch;
-    width: 100%;
-    white-space: normal;
-    padding-inline: 8px;
-  }
-
   .adminReportHeading {
     grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
@@ -3104,12 +3095,6 @@
 
   .adminReportSummary {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@container (min-width: 1050px) {
-  .adminReportTabs {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 
