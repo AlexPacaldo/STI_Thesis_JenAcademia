@@ -14655,7 +14655,7 @@ app.get("/api/calendar/teacher-availability-record", requireSession, requireTeac
 app.get('/api/calendar/availability-requests', requireSession, async (req, res) => {
   if (req.session.role !== 'teacher') return res.status(403).json({ message: 'Teacher access required.' });
   try {
-    const [requests] = await pool.query(`SELECT request_id, DATE_FORMAT(available_date, '%Y-%m-%d') AS available_date, status, TIME_FORMAT(start_time, '%H:%i') AS start_time, TIME_FORMAT(end_time, '%H:%i') AS end_time, review_status, review_note FROM teacher_availability_requests WHERE teacher_id=? AND available_date >= CURDATE() ORDER BY available_date LIMIT 200`, [req.session.userId]);
+    const [requests] = await pool.query(`SELECT request_id, DATE_FORMAT(available_date, '%Y-%m-%d') AS available_date, status, TIME_FORMAT(start_time, '%H:%i') AS start_time, TIME_FORMAT(end_time, '%H:%i') AS end_time, TIME_FORMAT(break_start, '%H:%i') AS break_start, TIME_FORMAT(break_end, '%H:%i') AS break_end, review_status, review_note FROM teacher_availability_requests WHERE teacher_id=? AND available_date >= CURDATE() ORDER BY available_date LIMIT 200`, [req.session.userId]);
     res.json({ requests });
   } catch (error) { console.error(error); res.status(500).json({ message: 'Could not load availability requests.' }); }
 });

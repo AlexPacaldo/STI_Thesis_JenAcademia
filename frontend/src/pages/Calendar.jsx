@@ -919,7 +919,7 @@ function DayPicker({ days, selected, onPick, emptyMessage, statusFor }) {
         // same information the month grid carried in its colours.
         const status = statusFor ? statusFor(day.key) : null;
         const free = status === "available";
-        const unknown = status === null;
+        const unknown = Boolean(statusFor) && status === null;
 
         return (
           <button
@@ -928,13 +928,13 @@ function DayPicker({ days, selected, onPick, emptyMessage, statusFor }) {
             onClick={() => onPick(day.key)}
             disabled={Boolean(statusFor) && !free}
             aria-pressed={active}
-            title={
+            title={statusFor ? (
               status === "available"
                 ? "Your teacher is free on this day"
                 : status === "unavailable"
                   ? "Your teacher is busy on this day"
                   : "Your teacher has no classes set for this day"
-            }
+            ) : undefined}
             className={`${kid.dayChip} ${active ? kid.dayChipActive : ""} ${
               free ? kid.dayChipFree : ""
             } ${unknown ? kid.dayChipUnknown : ""}`}
@@ -4415,24 +4415,6 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
       maxKey: availabilityPickerBounds.maxKey,
     });
 
-  // What the picker knows about a day: free, busy, or nothing yet.
-  //
-  // !! Only when we have actually loaded that month. The records are the
-  // !! visible month's, so a picker on another month knows nothing and says
-  // !! nothing rather than claiming every day is free.
-  const availabilityPickerStatusFor = (key) => {
-    if (
-      availabilityPickerMonth.year !== year ||
-      availabilityPickerMonth.month !== month
-    ) {
-      return null;
-    }
-    const record = teacherAvailabilityList.find(
-      (entry) => normalizeDate(entry.available_date) === key
-    );
-    return record ? record.status : null;
-  };
-
   const closeAvailabilityManager = () => {
     setSetAvailabilityMode(false);
     setAvailabilityError("");
@@ -4458,7 +4440,7 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
    * !! with the new times. The day is moved onto the screen too, or the
    * !! teacher would be editing a date they cannot see.
    */
-  const editAvailability = (record) => {
+  const editAvailability = useCallback((record) => {
     const recordDate = normalizeDate(record.available_date);
     setEditingAvailability(record);
     setAvailabilityApplyMode("single");
@@ -4476,7 +4458,54 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
     }
 
     setAvailabilityScreen("form");
-  };
+  }, []);
+
+  const openedTeacherAvailabilityNotification = useRef("");
+  useEffect(() => {
+    if (
+      localRole !== "teacher" ||
+      searchParams.get("view") !== "availability" ||
+      openedTeacherAvailabilityNotification.current === location.key
+    ) return undefined;
+
+    let active = true;
+    openedTeacherAvailabilityNotification.current = location.key;
+    const availabilityId = searchParams.get("availabilityId");
+    const openManager = () => {
+      setSetAvailabilityMode(true);
+      setAvailabilityScreen("form");
+    };
+
+    if (!availabilityId) {
+      openManager();
+      setAvailabilityError("");
+      return () => { active = false; };
+    }
+
+    axios.get(`${API}/api/calendar/availability-requests`)
+      .then(({ data }) => {
+        if (!active) return;
+        const request = (data.requests || []).find(
+          (entry) => String(entry.request_id) === availabilityId
+        );
+        openManager();
+        if (!request) {
+          setAvailabilityError("This availability request is no longer available. Review your schedule and try again.");
+          return;
+        }
+        editAvailability(request);
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error("Error opening availability request from notification:", error);
+        const message = error.response?.data?.message || "Unable to open this availability request.";
+        openManager();
+        setAvailabilityError(message);
+        notify?.(message, "error");
+      });
+
+    return () => { active = false; };
+  }, [localRole, searchParams, location.key, notify, editAvailability]);
 
 
   //
@@ -8667,7 +8696,6 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
                             setAvailabilityError("");
                           }}
                           emptyMessage="There are no days left to set in this month."
-                          statusFor={availabilityPickerStatusFor}
                         />
                         <div className={cal.formHint}>
                           Dates allowed from today to {new Date(scheduleWindowEndKey + "T00:00:00").toLocaleDateString()}

@@ -5,6 +5,8 @@ import { getNotificationTargetUrl } from "./notificationNavigation.js";
 test("legacy teacher availability notices open availability rather than an empty class list", () => {
   assert.equal(getNotificationTargetUrl({ related_type: "teacher_availability", related_id: 8, action_url: "/Calendar" }, "student", "http://localhost:5173"),
     "/Calendar?view=availability&availabilityId=8");
+  assert.equal(getNotificationTargetUrl({ related_type: "teacher_availability", related_id: 8, action_url: "/Calendar" }, "teacher", "http://localhost:5173"),
+    "/Calendar?view=availability&availabilityId=8");
   assert.equal(getNotificationTargetUrl({ related_type: "teacher_availability" }, "student", "http://localhost:5173"),
     "/Calendar?view=availability");
 });
