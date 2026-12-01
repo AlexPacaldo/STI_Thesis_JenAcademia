@@ -2636,6 +2636,12 @@
   text-align: left;
 }
 
+.adminClassReportTable th:nth-child(-n + 2),
+.adminClassReportTable td:nth-child(-n + 2) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .adminReportTable th,
 .adminReportTable td {
   padding: 11px 13px;

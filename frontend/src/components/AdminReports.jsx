@@ -449,7 +449,11 @@ export default function AdminReports({ onNavigateToTab }) {
         {!loading && !error && (
           filteredRows.length ? (
             <div className={styles.adminReportTableWrap}>
-              <table className={styles.adminReportTable}>
+              <table
+                className={`${styles.adminReportTable} ${
+                  activeReport === "classes" ? styles.adminClassReportTable : ""
+                }`}
+              >
                 <thead>
                   <tr>{columns.map(([, label]) => <th key={label} scope="col">{label}</th>)}</tr>
                 </thead>
