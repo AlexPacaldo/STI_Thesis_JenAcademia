@@ -2711,7 +2711,7 @@
 }
 
 .adminReportTableNumeric {
-  text-align: right;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2831,6 +2831,11 @@
   font-size: 0.74rem;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.adminReportTable th.adminReportTableNumeric,
+.adminReportTable td.adminReportTableNumeric {
+  text-align: center;
 }
 
 .adminReportTable td {
