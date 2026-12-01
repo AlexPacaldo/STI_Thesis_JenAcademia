@@ -52,6 +52,7 @@
 .studentSetupIcon { width: 58px; height: 58px; font-size: 1.5rem; }
 .studentSetupPicture { width: 112px; height: 112px; font-size: 3rem; }
 .studentSetupForm { max-width: 480px; }
+.requiredMark { color: var(--text-danger); }
 .studentSetupActions, .studentSetupLine { width: 100%; }
 .studentSetupActions { max-width: 480px; }
 .studentSetupActions button { flex: 1; }

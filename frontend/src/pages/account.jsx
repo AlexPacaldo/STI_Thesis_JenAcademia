@@ -265,7 +265,7 @@ export default function Account() {
       }
     }
   }, [isProfileIncomplete, isStudent]);
-  const lineReady = lineApplies ? lineState.linked : true;
+  const lineReady = (lineApplies || user?.studentSetupStatus === 1) ? lineState.linked : true;
   // The contract summary the student sees on their own page.
   //
   // Two limits, not one: classes and time. Classes can be plentiful while the
@@ -458,7 +458,7 @@ export default function Account() {
   }, [navigate, storedUser]);
 
   useEffect(() => {
-    if (!user?.id || user.role !== "student" || (user.studentSetupStatus === 1 && !user.passwordChanged)) return undefined;
+    if (!user?.id || (user.role !== "student" && !(user.role === "teacher" && user.studentSetupStatus === 1)) || (user.studentSetupStatus === 1 && !user.passwordChanged)) return undefined;
     let ignore = false;
     setLineCheckError("");
     setLineState({ loading: true, linked: false, usable: false });
@@ -917,8 +917,9 @@ export default function Account() {
         {activeStep === 0 ? <>
           <p>Choose a new password for your account. You will use it the next time you sign in.</p>
           <form className={`${styles.firstSetupForm} ${styles.studentSetupForm}`} onSubmit={setStudentInitialPassword}>
-            <label><span>New password</span><PasswordInput label="new password" value={pwd.next} onChange={e => setPwd({...pwd, next:e.target.value})} autoComplete="new-password" required /><small>Use at least 8 characters.</small></label>
-            <label><span>Confirm new password</span><PasswordInput label="confirm new password" value={pwd.confirm} onChange={e => setPwd({...pwd, confirm:e.target.value})} autoComplete="new-password" required /></label>
+            <small><span className={styles.requiredMark} aria-hidden="true">*</span> Required</small>
+            <label><span>New password <span className={styles.requiredMark} aria-hidden="true">*</span></span><PasswordInput label="new password" value={pwd.next} onChange={e => setPwd({...pwd, next:e.target.value})} autoComplete="new-password" required /><small>Use at least 8 characters.</small></label>
+            <label><span>Confirm new password <span className={styles.requiredMark} aria-hidden="true">*</span></span><PasswordInput label="confirm new password" value={pwd.confirm} onChange={e => setPwd({...pwd, confirm:e.target.value})} autoComplete="new-password" required /></label>
             <button className={styles.firstSetupPrimary} disabled={pwdSaving}>{pwdSaving ? 'Saving...' : 'Set password'}</button>
           </form>
         </> : activeStep === 1 ? <>

@@ -432,7 +432,11 @@ export default function AdminDashboard() {
   const [teachers, setTeachers] = useState([]);
   const [requests, setRequests] = useState([]); // reschedule requests
   const assessmentRequestRef = useRef(0);
+  const matchingRequestRef = useRef(0);
+  const [matchError, setMatchError] = useState("");
   const [applications, setApplications] = useState([]);
+  const [studentReviewStep, setStudentReviewStep] = useState(0);
+  const [teacherReviewStep, setTeacherReviewStep] = useState(0);
   const [applicationsLoading, setApplicationsLoading] = useState(false);
   const [applicationsError, setApplicationsError] = useState("");
   const [applicationId, setApplicationId] = useState(null);
@@ -450,7 +454,12 @@ export default function AdminDashboard() {
   }
   function reviewApplication(application) {
     const p = application.payload;
+    setStudentReviewStep(0);
+    setTeacherReviewStep(0);
     assessmentRequestRef.current += 1;
+    matchingRequestRef.current += 1;
+    setAiLoading(false);
+    setMatchError("");
     setAssessmentLoading(false);
     setAssessmentMode('automatic');
     setApplicationId({ id: application.id, role: application.role, email: application.payload.email, hasPackage: Boolean(application.payload.classesAvailed && application.payload.classDuration) });
@@ -1061,11 +1070,10 @@ export default function AdminDashboard() {
       const payload = { ...payloadSource, role: "teacher", password: "teacher" };
       const response = await axios.post(`${API}/api/admin/users`, payload); // creates teacher
       if (applicationId?.role === 'teacher' && applicationId.email.toLowerCase() === payload.email.trim().toLowerCase()) await finishApplication(applicationId.id, 'processed');
-      if (response.data?.inviteEmailSent) {
-        notify("Teacher created and setup invite sent to their email.", "success");
-      } else {
-        notify("Teacher created. Setup invite was prepared, but email was not sent. Check email settings.", "warning");
-      }
+      if (response.data?.temporaryPassword) {
+        setStudentCredentials({ email: payload.email, password: response.data.temporaryPassword, role: 'teacher' });
+        notify("Teacher created. Share the temporary password securely.", "success");
+      } else notify("Teacher created, but no temporary password was returned. Check account management before retrying.", "warning");
       setTForm({
         firstName: "",
         lastName: "",
@@ -1232,7 +1240,7 @@ export default function AdminDashboard() {
     setSForm((prev) => {
       const current = prev.levelScores || {};
       if (current[key] === value) return prev;
-      return { ...prev, levelScores: { ...current, [key]: value } };
+      return { ...prev, teacherId: '', levelScores: { ...current, [key]: value } };
     });
     setAiRecommendation(null);
   }
@@ -1440,6 +1448,10 @@ export default function AdminDashboard() {
       return;
     }
 
+    const requestId = ++matchingRequestRef.current;
+    setMatchError("");
+    setAiRecommendation(null);
+    setSForm(prev => ({ ...prev, teacherId: "" }));
     setAiLoading(true);
     try {
       const r = await axios.post(`${API}/api/admin/recommend-teacher`, {
@@ -1447,12 +1459,12 @@ export default function AdminDashboard() {
         courseId: sForm.courseId,
         courseName: courses.find((course) => String(course.course_id) === String(sForm.courseId))?.course_name || "",
         proficiencyLevel: computedLevel?.level || "",
-        teacherId: sForm.teacherId,
         preferredSchedule: preferredScheduleForDuration(sForm.preferredSchedule, sForm.classDuration),
         // Plain text, and only used to decide whether the student is a child. The
         // server decides what counts, so the cutoff lives in one place.
         studentBirthDate: sForm.birthDate || "",
       });
+      if (requestId !== matchingRequestRef.current) return;
       const teacher = r.data?.teacher;
       if (!teacher) {
         // An empty candidate pool has two causes with two different fixes, and a
@@ -1460,17 +1472,14 @@ export default function AdminDashboard() {
         // which it was rather than making them infer it from the form.
         const reason = r.data?.noTeacherReason;
         if (reason === "no-teachers") {
-          notify("There are no active teachers yet. Create one first, then analyze again.", "error");
+          setMatchError("There are no active teachers yet. Create one first, then try again.");
         } else if (reason === "no-teacher-for-course") {
           const courseName =
             courses.find((course) => String(course.course_id) === String(sForm.courseId))?.course_name ||
             "this course";
-          notify(
-            `No teacher is assigned to ${courseName} yet. Assign one under Teacher Courses, or pick another course.`,
-            "error"
-          );
+          setMatchError(`No teacher is assigned to ${courseName} yet. Assign one under Teacher Courses, then try again.`);
         } else {
-          notify("No teacher found for this student.", "error");
+          setMatchError("No teacher found for this student. You can select a teacher or try again.");
         }
         return;
       }
@@ -1482,10 +1491,11 @@ export default function AdminDashboard() {
       setAiRecommendation(r.data);
       notify(`AI matched ${teacher.first_name} ${teacher.last_name}.`, "success");
     } catch (e) {
+      if (requestId !== matchingRequestRef.current) return;
       console.error(e);
-      notify(e?.response?.data?.message || "AI teacher matching failed", "error");
+      setMatchError(e?.response?.data?.message || "Teacher matching failed. You can select a teacher or try again.");
     } finally {
-      setAiLoading(false);
+      if (requestId === matchingRequestRef.current) setAiLoading(false);
     }
   }
 
@@ -1496,7 +1506,7 @@ export default function AdminDashboard() {
     try {
       const response = await axios.post(`${API}/api/admin/trial-evaluation`, { trialNotes: sForm.trialNotes });
       if (requestId !== assessmentRequestRef.current) return;
-      setSForm(prev => ({ ...prev, levelScores: response.data.scores }));
+      setSForm(prev => ({ ...prev, teacherId: '', levelScores: response.data.scores }));
       setAiRecommendation(null);
       notify('Review the suggested scores and fill in any missing criteria.', 'success');
     } catch (error) { if (requestId === assessmentRequestRef.current) notify(error?.response?.data?.message || 'Could not suggest scores. Try again or use manual scoring.', 'error'); }
@@ -2229,6 +2239,7 @@ export default function AdminDashboard() {
 
   function handleCreateTeacherSubmit(e) {
     e.preventDefault();
+    if (teacherReviewStep !== 2) return;
     if (e.currentTarget && !e.currentTarget.reportValidity()) return;
 
     // Replace the sentinel and the raw text with one clean array, which is what
@@ -2275,11 +2286,33 @@ export default function AdminDashboard() {
     }
   }
 
+  function nextStudentReviewStep() {
+    if (studentReviewStep === 0 && (!['10', '15', '20'].includes(String(sForm.classesAvailed)) || !['25', '50'].includes(String(sForm.classDuration)))) {
+      notify('Confirm the number of classes and class duration before continuing.', 'error');
+      return;
+    }
+    if (studentReviewStep === 1 && !computedLevel) {
+      notify('Please score all 5 level evaluation criteria before continuing.', 'error');
+      return;
+    }
+    if (studentReviewStep === 1) {
+      setStudentReviewStep(2);
+      void analyzeStudentMatch();
+      return;
+    }
+    setStudentReviewStep(step => Math.min(step + 1, 2));
+  }
+
   async function handleCreateStudentSubmit(e) {
     e.preventDefault();
+    if (studentReviewStep !== 2) return;
     if (e.currentTarget && !e.currentTarget.reportValidity()) return;
     if (!sForm.courseId) {
       notify("Please select the student's course.", "error");
+      return;
+    }
+    if (!sForm.teacherId) {
+      notify('Find or select a teacher before creating the student account.', 'error');
       return;
     }
     // All 5 level-evaluation criteria are required; the level is computed from
@@ -2767,8 +2800,8 @@ export default function AdminDashboard() {
                       <>
                         <div className={styles.verifyGroupHeading}>
                           <span className={styles.verifyStatusIcon} aria-hidden="true"><i className="bi bi-people" /></span>
-                          <div className={styles.verifyCardTitle}><h3>{group.rows[0].class_name || "Untitled Class"}</h3><p className={styles.verifyWhen}><i className="bi bi-calendar3" aria-hidden="true" /> {formatDate(group.rows[0].scheduled_date)} · {formatTime(group.rows[0].start_time)} – {formatTime(group.rows[0].end_time)} · {group.rows[0].duration || 0} min</p></div>
-                          <span className={`${styles.verifyBadge} ${styles.verifyToneInfo}`}>Group class · {group.rows.length} student{group.rows.length === 1 ? "" : "s"}</span>
+                          <div className={styles.verifyCardTitle}><h3>{group.rows[0].class_name || "Untitled Class"}</h3><p className={styles.verifyWhen}><i className="bi bi-calendar3" aria-hidden="true" /> {formatDate(group.rows[0].scheduled_date)} Â· {formatTime(group.rows[0].start_time)} â€“ {formatTime(group.rows[0].end_time)} Â· {group.rows[0].duration || 0} min</p></div>
+                          <span className={`${styles.verifyBadge} ${styles.verifyToneInfo}`}>Group class Â· {group.rows.length} student{group.rows.length === 1 ? "" : "s"}</span>
                         </div>
                         <div className={styles.verifyPerson}>
                           <span className={styles.verifyAvatar} aria-hidden="true">{`${group.rows[0].teacher_first_name || ""} ${group.rows[0].teacher_last_name || ""}`.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join("").toUpperCase() || "T"}</span>
@@ -2808,7 +2841,7 @@ export default function AdminDashboard() {
                             ))}
                           </div>
                         </div>
-                        <p className={styles.verifyGroupPrompt}>Students · select a student to see attendance, evidence and review actions</p>
+                        <p className={styles.verifyGroupPrompt}>Students Â· select a student to see attendance, evidence and review actions</p>
                       </>
                     )}
                     {group.rows.map((row) => {
@@ -2851,9 +2884,9 @@ export default function AdminDashboard() {
                           <h3>{group.isGroup ? studentName : row.class_name || "Untitled Class"}</h3>
                           {!group.isGroup && <p className={styles.verifyWhen}>
                             <i className="bi bi-calendar3" aria-hidden="true" /> {formatDate(row.scheduled_date)}
-                            <span aria-hidden="true"> · </span>
-                            {formatTime(row.start_time)} – {formatTime(row.end_time)}
-                            <span aria-hidden="true"> · </span>
+                            <span aria-hidden="true"> Â· </span>
+                            {formatTime(row.start_time)} â€“ {formatTime(row.end_time)}
+                            <span aria-hidden="true"> Â· </span>
                             {row.duration || 0} min
                           </p>}
                         </div>
@@ -2925,7 +2958,7 @@ export default function AdminDashboard() {
                         <summary>
                           <i className="bi bi-journal-text" aria-hidden="true" />
                           <span>Attendance and notes</span>
-                          <span className={styles.verifyChevron} aria-hidden="true">⌄</span>
+                          <span className={styles.verifyChevron} aria-hidden="true">âŒ„</span>
                         </summary>
                         <div className={styles.verifyDetailsGrid}>
                           <p><span>Teacher started</span><strong>{formatDateTime(row.teacher_started_at)}</strong></p>
@@ -3035,7 +3068,7 @@ export default function AdminDashboard() {
                   onClick={() => setVerificationPage((page) => Math.max(1, page - 1))}
                   disabled={safeVerificationPage === 1}
                 >
-                  ← Previous
+                  â† Previous
                 </button>
                 <span className={styles.verifyPagerText}>
                   Page <strong>{safeVerificationPage}</strong> of <strong>{verificationTotalPages}</strong>
@@ -3046,7 +3079,7 @@ export default function AdminDashboard() {
                   onClick={() => setVerificationPage((page) => Math.min(verificationTotalPages, page + 1))}
                   disabled={safeVerificationPage === verificationTotalPages}
                 >
-                  Next →
+                  Next â†’
                 </button>
               </div>
             )}
@@ -3146,195 +3179,59 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        {((active === 'createTeacher' && applicationId?.role !== 'teacher') || (active === 'createStudent' && applicationId?.role !== 'student')) && <section className={styles.card}><h2>Start with an application</h2><p>Open a pending application to review its details and create the account.</p><button type="button" onClick={() => goToTab('applications')}>Go to Applications</button></section>}
+        {((active === 'createTeacher' && applicationId?.role !== 'teacher') || (active === 'createStudent' && applicationId?.role !== 'student')) && (
+          <section className={styles.applicationStart}>
+            <div className={styles.applicationStartIcon} aria-hidden="true"><i className="bi bi-person-lines-fill" /></div>
+            <span className={styles.applicationEyebrow}>ACCOUNT ONBOARDING</span>
+            <h2>Start with an application</h2>
+            <p>Choose a pending student or teacher application to review their information and create an account.</p>
+            <ol className={styles.applicationStartSteps}><li><span>1</span> Open the Applications page</li><li><span>2</span> Select an application to review</li></ol>
+            <button type="button" className={styles.primary} onClick={() => goToTab('applications')}>Go to Applications <i className="bi bi-arrow-right" aria-hidden="true" /></button>
+          </section>
+        )}
         {active === "createTeacher" && applicationId?.role === 'teacher' && (
           <section className={styles.card}>
-            <div className={styles.cardHead}>
-              <h2>Create Teacher Account</h2>
-            </div>
-            {applicationId?.role === 'teacher' && <p>Reviewing application #{applicationId.id}. Check the submitted details before creating the account.</p>}
+            <div className={styles.cardHead}><h2>Create Teacher Account</h2></div>
+            <nav className={styles.studentReviewProgress} aria-label="Teacher review progress">
+              {['Teacher information', 'Teaching profile', 'Review and create'].map((label, index) => <div key={label} className={`${styles.studentReviewProgressItem} ${index === teacherReviewStep ? styles.studentReviewProgressActive : ''} ${index < teacherReviewStep ? styles.studentReviewProgressDone : ''}`} aria-current={index === teacherReviewStep ? 'step' : undefined}><span>{index < teacherReviewStep ? <i className="bi bi-check2" aria-hidden="true" /> : index + 1}</span><strong>{label}</strong></div>)}
+            </nav>
             <form className={styles.form} onSubmit={handleCreateTeacherSubmit}>
-              <div className={styles.criteriaCard}>
-                <div className={styles.criteriaCardHead}>
-                  <h3 className={styles.criteriaCardTitle}>Auto-fill From Resume</h3>
-                </div>
-                <p className={styles.criteriaCardIntro}>
-                  Start here. Upload the teacher&apos;s CV and it fills in everything below -
-                  first name, last name, email, country and birthday if they are printed on it,
-                  which courses this teacher can teach, and the AI matching profile: bio,
-                  specialization, teaching style, best student pace and experience years. Only
-                  blank fields are filled, so anything already typed is left alone, and any
-                  course it picks is added to the ones you have already ticked. Everything it
-                  fills in stays editable, and the file itself is not stored.
-                </p>
-                <div className={styles.resumeRow}>
-                  <input
-                    ref={resumeInputRef}
-                    id="teacher-resume"
-                    type="file"
-                    className={styles.resumeInput}
-                    accept=".pdf,.docx,.txt"
-                    onChange={(e) => handleResumeSelected(e.target.files?.[0])}
-                    disabled={resumeParsing || loading}
-                  />
-                  {resumeParsing && (
-                    <span className={styles.resumeStatus}>Reading {resumeFileName}...</span>
-                  )}
-                </div>
+              {teacherReviewStep === 0 && <section className={styles.applicationSummary} aria-label="Teacher information">
+                <h3>Teacher information</h3>
+                <dl className={styles.grid2}>{[['First name', tForm.firstName], ['Last name', tForm.lastName], ['Email', tForm.email], ['Country', tForm.country], ['Birthday', tForm.birthDate]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl>
+              </section>}
+              {teacherReviewStep === 1 && <section className={styles.applicationSummary} aria-label="Teaching profile">
+                <h3>Teaching profile</h3>
+                <dl className={styles.grid2}>{[
+                  ['Courses', (tForm.courseIds || []).map(id => courses.find(course => String(course.course_id) === String(id))?.course_name || 'Course unavailable').join(', ')],
+                  ...[['Specializations', 'specialization'], ['Teaching style', 'teachingStyle'], ['Student pace', 'idealStudentPace']].map(([label, field]) => [label, (tForm[field] || []).map(value => TEACHER_CRITERIA_OPTIONS[field].find(option => option[0] === value)?.[1] || String(value).replace(/-/g, ' ')).join(', ')]),
+                  ['Teaching experience', tForm.experienceYears === '' || tForm.experienceYears == null ? '' : `${tForm.experienceYears} years`],
+                  ['Teaches children', tForm.teachesChildren ? 'Yes' : 'No'],
+                  ['About their teaching', tForm.bio],
+                ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl>
+              </section>}
+              {teacherReviewStep === 2 && <section className={styles.applicationSummary} aria-label="Review before creating the teacher account">
+                <h3>Ready to create the account</h3>
+                <p>Check the teacher and teaching profile before creating the account.</p>
+                <dl className={styles.grid2}>{[['Teacher', `${tForm.firstName} ${tForm.lastName}`.trim()], ['Email', tForm.email], ['Courses', (tForm.courseIds || []).map(id => courses.find(course => String(course.course_id) === String(id))?.course_name || 'Course unavailable').join(', ')], ['Teaching experience', tForm.experienceYears === '' || tForm.experienceYears == null ? '' : `${tForm.experienceYears} years`]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Not provided'}</dd></div>)}</dl>
+              </section>}
+              <div className={styles.studentReviewActions}>
+                <button type="button" className={styles.secondaryBtn} disabled={teacherReviewStep === 0 || loading} onClick={() => setTeacherReviewStep(step => Math.max(0, step - 1))}>Back</button>
+                {teacherReviewStep < 2 ? <button key="continue-teacher-review" type="button" className={styles.primary} disabled={loading} onClick={() => setTeacherReviewStep(step => step + 1)}>Continue</button> : <button key="create-teacher" type="submit" className={styles.primary} disabled={loading}>{loading ? 'Creating...' : 'Create Teacher'}</button>}
               </div>
-              <div className={styles.grid2}>
-                <div>
-                  <label>First Name</label>
-                  <input value={tForm.firstName} onChange={(e)=>setTForm({...tForm, firstName:e.target.value})} />
-                </div>
-                <div>
-                  <label>Last Name</label>
-                  <input value={tForm.lastName} onChange={(e)=>setTForm({...tForm, lastName:e.target.value})} />
-                </div>
-                <div>
-                  <label>Email</label>
-                  <input type="email" value={tForm.email} onChange={(e)=>setTForm({...tForm, email:e.target.value})} />
-                </div>
-                <div>
-                  <label>Country</label>
-                  <select value={tForm.country} onChange={(e)=>setTForm({...tForm, country:e.target.value})} required>
-                    <option value="">Select Country</option>
-                    {COUNTRY_OPTIONS.map((country) => (
-                      <option key={country} value={country}>{country}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label>Birthday</label>
-                  <input type="date" value={tForm.birthDate} onChange={(e)=>setTForm({...tForm, birthDate:e.target.value})} required />
-                </div>
-              </div>
-              <div style={{ borderTop: "1px solid #e0e0e0", paddingTop: "20px", marginTop: "20px" }}>
-                <CriteriaChipField
-                  legend="Courses This Teacher Can Teach"
-                  hint="Students can only be assigned to this teacher for the selected courses."
-                  prominent
-                  options={courses.map((course) => [String(course.course_id), course.course_name])}
-                  selected={tForm.courseIds}
-                  onToggle={(courseId) => toggleTeacherCourse(courseId)}
-                  emptyMessage={CRITERIA_EMPTY_MESSAGES.none}
-                  name="teacher-course"
-                />
-              </div>
-              <div style={{ borderTop: "1px solid #e0e0e0", paddingTop: "20px", marginTop: "20px" }}>
-                <div className={styles.criteriaCard}>
-                  <div className={styles.criteriaCardHead}>
-                    <h3 className={styles.criteriaCardTitle}>AI Matching Profile</h3>
-                  </div>
-                  <p className={styles.criteriaCardIntro}>
-                    These are the details the matcher compares against each student's criteria. Pick everything that applies - the more complete this profile is, the better the match.
-                  </p>
-                  <div className={styles.criteriaGrid}>
-                    <CriteriaChipField
-                      legend="Specialization"
-                      hint={TEACHER_CRITERIA_HINTS.specialization}
-                      options={teacherSpecializationOptions}
-                      selected={tForm.specialization}
-                      onToggle={toggleTeacherSpecialization}
-                      emptyMessage={CRITERIA_EMPTY_MESSAGES.noCourse}
-                      name="teacher-specialization"
-                      allowCustom
-                      customValue={tForm.specializationOther}
-                      onCustomChange={(text) => setTForm({ ...tForm, specializationOther: text })}
-                    />
-                    <CriteriaChipField
-                      legend="Teaching Style"
-                      hint={TEACHER_CRITERIA_HINTS.teachingStyle}
-                      options={TEACHER_CRITERIA_OPTIONS.teachingStyle}
-                      selected={tForm.teachingStyle}
-                      onToggle={(value) => toggleTeacherCriteria("teachingStyle", "teachingStyleOther", value)}
-                      allowCustom
-                      customValue={tForm.teachingStyleOther}
-                      onCustomChange={(text) => updateTeacherCustomCriteria("teachingStyleOther", text)}
-                      name="teacher-teaching-style"
-                    />
-                    <CriteriaChipField
-                      legend="Best Student Pace"
-                      hint={TEACHER_CRITERIA_HINTS.idealStudentPace}
-                      options={TEACHER_CRITERIA_OPTIONS.idealStudentPace}
-                      selected={tForm.idealStudentPace}
-                      onToggle={(value) => toggleTeacherCriteria("idealStudentPace", "idealStudentPaceOther", value)}
-                      allowCustom
-                      customValue={tForm.idealStudentPaceOther}
-                      onCustomChange={(text) => updateTeacherCustomCriteria("idealStudentPaceOther", text)}
-                      name="student-pace"
-                    />
-                    <div>
-                      <label htmlFor="teacher-experience-years">Experience Years</label>
-                      <input
-                        id="teacher-experience-years"
-                        type="number"
-                        min="0"
-                        value={tForm.experienceYears}
-                        onChange={(e)=>setTForm({...tForm, experienceYears:e.target.value})}
-                      />
-                      <p className={styles.criteriaFieldHint}>
-                        Weighted against the student's level - higher levels are matched with more experienced teachers.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div style={{ marginTop: "12px" }}>
-                  <label className={styles.checkboxOption} htmlFor="teacher-does-not-teach-children">
-                    <input
-                      id="teacher-does-not-teach-children"
-                      type="checkbox"
-                      checked={tForm.teachesChildren === false}
-                      onChange={(e) => setTForm({ ...tForm, teachesChildren: !e.target.checked })}
-                    />
-                    <span>
-                      This teacher will not teach children (under 13)
-                      <p className={styles.checkboxOptionHint}>
-                        Ticking this keeps them out of the running for younger students. It is a rule,
-                        not a preference: they will not be recommended for a child even if the match is
-                        otherwise good. Leave it unticked and they can teach any age.
-                      </p>
-                    </span>
-                  </label>
-                </div>
-                <div style={{ marginTop: "12px" }}>
-                  <label htmlFor="teacher-bio">Teacher Bio / Notes</label>
-                  <textarea
-                    id="teacher-bio"
-                    value={tForm.bio}
-                    onChange={(e)=>setTForm({...tForm, bio:e.target.value})}
-                    rows={4}
-                    placeholder="Add teaching strengths, student types handled well, and any notes useful for matching..."
-                    style={{
-                      width: "100%",
-                      padding: "12px",
-                      border: "1px solid #d0d0d0",
-                      borderRadius: "6px",
-                      fontFamily: "inherit",
-                      fontSize: "0.9em",
-                      resize: "vertical",
-                      lineHeight: "1.5",
-                      boxSizing: "border-box"
-                    }}
-                  />
-                </div>
-              </div>
-              <br />
-              <br />
-              <button className={styles.primary} disabled={loading || resumeParsing}>
-                {loading ? "Creating..." : "Create Teacher"}
-              </button>
             </form>
           </section>
         )}
-
         {active === "createStudent" && applicationId?.role === 'student' && (
           <section className={styles.card}>
             <div className={styles.cardHead}>
               <h2>Create Student Account</h2>
             </div>
-            {applicationId?.role === 'student' && <p className={styles.applicationReviewIntro}>Reviewing application #{applicationId.id}. Enter the trial evaluation and review the match before creating the account.</p>}
+            <nav className={styles.studentReviewProgress} aria-label="Student review progress">
+              {['Student information', 'Trial assessment', 'Match and create'].map((label, index) => <div key={label} className={`${styles.studentReviewProgressItem} ${index === studentReviewStep ? styles.studentReviewProgressActive : ''} ${index < studentReviewStep ? styles.studentReviewProgressDone : ''}`} aria-current={index === studentReviewStep ? 'step' : undefined}><span>{index < studentReviewStep ? <i className="bi bi-check2" aria-hidden="true" /> : index + 1}</span><strong>{label}</strong></div>)}
+            </nav>
             <form className={styles.form} onSubmit={handleCreateStudentSubmit}>
+              {studentReviewStep === 0 && <div className={styles.studentReviewContent}>
               <section aria-labelledby="student-application-summary" className={styles.applicationSummary}>
                 <h3 id="student-application-summary">Student information</h3>
                 <dl className={styles.grid2}>
@@ -3352,7 +3249,16 @@ export default function AdminDashboard() {
                   ))}
                 </dl>
               </section>
-              <br />
+              {!applicationId.hasPackage && <section style={{ borderTop: "1px solid #e0e0e0", paddingTop: 20, marginTop: 20 }}>
+                <h3>Class package for an earlier application</h3>
+                <p>This application was submitted before package choices were added. Confirm the student's package before creating the account.</p>
+                <div className={styles.responsiveFormGrid}>
+                  <label>Number of classes<select required value={sForm.classesAvailed} onChange={e => setSForm({...sForm, classesAvailed:e.target.value})}><option value="">Select number of classes</option><option value="10">10 classes</option><option value="15">15 classes</option><option value="20">20 classes</option></select></label>
+                  <label>Class duration<select required value={sForm.classDuration} onChange={e => { setSForm({...sForm, teacherId:'', classDuration:e.target.value}); setAiRecommendation(null); }}><option value="">Select class duration</option><option value="25">25 minutes</option><option value="50">50 minutes</option></select></label>
+                </div>
+              </section>}
+              </div>}
+              {studentReviewStep === 1 && <div className={styles.studentReviewContent}>
                 <div className={styles.trialNotes}>
                   <label htmlFor="trial-class-notes">Trial class notes</label>
                   <p>Record observations for the level evaluation.</p>
@@ -3362,7 +3268,7 @@ export default function AdminDashboard() {
                     maxLength={4000}
                     disabled={assessmentLoading}
                     onChange={(e)=>{
-                      setSForm({...sForm, trialNotes:e.target.value, ...(assessmentMode === 'automatic' ? { levelScores: createEmptyLevelScores() } : {})});
+                      setSForm({...sForm, trialNotes:e.target.value, ...(assessmentMode === 'automatic' ? { teacherId: '', levelScores: createEmptyLevelScores() } : {})});
                       setAiRecommendation(null);
                     }}
                     rows={5}
@@ -3490,17 +3396,15 @@ export default function AdminDashboard() {
                     )}
                   </div>
                 </div>
+              </div>
+              </div>}
+              {studentReviewStep === 2 && <div className={styles.studentReviewContent}>
                 <div>
-                  <div style={{ marginTop: "12px", textAlign: "center" }}>
-                    <button
-                      type="button"
-                      className={styles.primary}
-                      onClick={analyzeStudentMatch}
-                      disabled={aiLoading || assessmentLoading}
-                    >
-                      {aiLoading ? "Finding a teacher..." : "Find a Teacher"}
-                    </button>
-                  </div>
+                  {aiLoading && <div className={styles.recommendationCard} role="status">Finding a suitable teacher...</div>}
+                  {matchError && <div className={styles.recommendationCard} role="alert">
+                    <p>{matchError}</p>
+                    <button type="button" className={styles.secondaryBtn} onClick={analyzeStudentMatch}>Try matching again</button>
+                  </div>}
                   {aiRecommendation?.teacher && (
                     <div className={styles.recommendationCard}>
                       <div>
@@ -3521,19 +3425,19 @@ export default function AdminDashboard() {
                           <strong>Closest available, not a strong match.</strong>{" "}
                           {aiRecommendation.matchStrength.matched} of the{" "}
                           {aiRecommendation.matchStrength.total} criteria you set are covered by this
-                          teacher. Nobody here fits better — check the alternatives, or widen the
+                          teacher. Nobody here fits better â€” check the alternatives, or widen the
                           criteria.
                         </div>
                       )}
                       {aiRecommendation.matchStrength?.level === "partial" && (
                         <div style={{ marginTop: "6px", color: "#8a5a1f" }}>
-                          Partial match — {aiRecommendation.matchStrength.matched} of{" "}
+                          Partial match â€” {aiRecommendation.matchStrength.matched} of{" "}
                           {aiRecommendation.matchStrength.total} criteria covered.
                         </div>
                       )}
                       {aiRecommendation.matchStrength?.level === "strong" && (
                         <div style={{ marginTop: "6px", color: "#26423b" }}>
-                          Strong match — all {aiRecommendation.matchStrength.total} criteria covered.
+                          Strong match â€” all {aiRecommendation.matchStrength.total} criteria covered.
                         </div>
                       )}
                       {aiRecommendation.usedLeastLoadedFallback && (
@@ -3663,7 +3567,6 @@ export default function AdminDashboard() {
                     </div>
                   )}
                 </div>
-              </div>
               <br />
               <div style={{ borderTop: "1px solid #e0e0e0", paddingTop: "20px", marginTop: "20px" }}>
                 <div style={{ display: "flex", alignItems: "center", marginBottom: "8px" }}>
@@ -3678,6 +3581,7 @@ export default function AdminDashboard() {
                     <label style={{ display: "block", fontWeight: "600", marginBottom: "6px", color: "#333" }}>Assigned Teacher</label>
                     <select
                       value={sForm.teacherId}
+                      disabled={aiLoading}
                       onChange={(e)=>{
                         setSForm({...sForm, teacherId:e.target.value});
                         setAiRecommendation(null);
@@ -3708,18 +3612,23 @@ export default function AdminDashboard() {
                 </div>
               </div>
               <br />
-              {!applicationId.hasPackage && <section style={{ borderTop: "1px solid #e0e0e0", paddingTop: 20, marginTop: 20 }}>
-                <h3>Class package for an earlier application</h3>
-                <p>This application was submitted before package choices were added. Confirm the student's package before creating the account.</p>
-                <div className={styles.responsiveFormGrid}>
-                  <label>Number of classes<select required value={sForm.classesAvailed} onChange={e => setSForm({...sForm, classesAvailed:e.target.value})}><option value="">Select number of classes</option><option value="10">10 classes</option><option value="15">15 classes</option><option value="20">20 classes</option></select></label>
-                  <label>Class duration<select required value={sForm.classDuration} onChange={e => { setSForm({...sForm, classDuration:e.target.value}); setAiRecommendation(null); }}><option value="">Select class duration</option><option value="25">25 minutes</option><option value="50">50 minutes</option></select></label>
-                </div>
-              </section>}
-              <br />
-              <button className={styles.primary} disabled={loading || assessmentLoading}>
-                {loading ? "Creating..." : "Create Student"}
-              </button>
+              <section className={styles.studentReviewFinal} aria-label="Review before creating the account">
+                <h3>Ready to create the account</h3>
+                <p>Check the student, package, assessment and teacher before continuing.</p>
+                <dl className={styles.studentReviewSummary}>
+                  <div><dt>Student</dt><dd>{sForm.firstName} {sForm.lastName}</dd></div>
+                  <div><dt>Course</dt><dd>{courses.find(course => String(course.course_id) === String(sForm.courseId))?.course_name || 'Course unavailable'}</dd></div>
+                  <div><dt>Package</dt><dd>{sForm.classesAvailed} classes, {sForm.classDuration} minutes</dd></div>
+                  <div><dt>Proficiency level</dt><dd>{computedLevel ? formatComputedLevel(computedLevel.level) : 'Not scored'}</dd></div>
+                  <div><dt>Assigned teacher</dt><dd>{(() => { const teacher = teachersForSelectedStudentCourse.find(t => String(t.user_id) === String(sForm.teacherId)); return teacher ? `${teacher.first_name} ${teacher.last_name}` : 'Not assigned'; })()}</dd></div>
+                </dl>
+              </section>
+              </div>}
+              {studentReviewStep === 1 && !computedLevel && <p className={styles.studentReviewRequirement} role="status">Score all five evaluation criteria to continue. In automatic mode, use the trial notes to suggest scores; switch to manual mode to complete any missing scores.</p>}
+              <div className={styles.studentReviewActions}>
+                <button type="button" className={styles.secondaryBtn} disabled={studentReviewStep === 0 || assessmentLoading || aiLoading || loading} onClick={() => setStudentReviewStep(step => Math.max(0, step - 1))}>Back</button>
+                {studentReviewStep < 2 ? <button key="continue-review" type="button" className={styles.primary} disabled={assessmentLoading || aiLoading || loading || (studentReviewStep === 1 && !computedLevel)} onClick={nextStudentReviewStep}>Continue</button> : <button key="create-student" type="submit" className={styles.primary} disabled={loading || assessmentLoading || aiLoading || !sForm.teacherId}>{loading ? 'Creating...' : 'Create Student'}</button>}
+              </div>
             </form>
           </section>
         )}
@@ -4152,7 +4061,7 @@ export default function AdminDashboard() {
 
                           <p className={styles.requestMeta}>
                             <i className="bi bi-inbox" aria-hidden="true" /> Requested {formatDate(request.requested_at)}
-                            {isExtension && request.package_status ? ` · package ${request.package_status}` : ""}
+                            {isExtension && request.package_status ? ` Â· package ${request.package_status}` : ""}
                           </p>
 
                           <div className={styles.requestReason}>
@@ -4168,14 +4077,14 @@ export default function AdminDashboard() {
                               <summary>
                                 <i className="bi bi-clock-history" aria-hidden="true" />
                                 <span>{request.revision_label || `${revisionHistory.length} earlier version${revisionHistory.length === 1 ? "" : "s"}`}</span>
-                                <span className={styles.verifyChevron} aria-hidden="true">⌄</span>
+                                <span className={styles.verifyChevron} aria-hidden="true">âŒ„</span>
                               </summary>
                               <div className={styles.contractRevisions}>
                                 {revisionHistory.map((revision, index) => (
                                   <div className={styles.contractRevision} key={`${revision.revision}-${index}`}>
                                     <strong>
                                       Earlier version {index + 1}
-                                      {revision.revised_at ? ` · ${formatDate(revision.revised_at)}` : ""}
+                                      {revision.revised_at ? ` Â· ${formatDate(revision.revised_at)}` : ""}
                                     </strong>
                                     <span>{revision.trial_notes || "No reason given."}</span>
                                   </div>
@@ -4439,7 +4348,7 @@ export default function AdminDashboard() {
                             <i className="bi bi-inbox" aria-hidden="true" /> Requested by {requesterName}
                             {request.requested_at && (
                               <>
-                                <span aria-hidden="true"> · </span>
+                                <span aria-hidden="true"> Â· </span>
                                 {formatDate(request.requested_at)}
                               </>
                             )}
@@ -4454,7 +4363,7 @@ export default function AdminDashboard() {
                           <strong className={styles.requestSlotDate}>{request.original_date ? formatDate(request.original_date) : "Original schedule unavailable"}</strong>
                           {request.original_start_time && <span className={styles.requestSlotTime}>{formatTime(request.original_start_time)}{request.original_end_time ? ` - ${formatTime(request.original_end_time)}` : ""}</span>}
                         </div>
-                        <span className={styles.requestArrow} aria-hidden="true">→</span>
+                        <span className={styles.requestArrow} aria-hidden="true">â†’</span>
                         <div className={`${styles.requestSlot} ${styles.requestSlotNew}`}>
                           <span className={styles.requestSlotLabel}>Wants</span>
                           <strong className={styles.requestSlotDate}>{formatDate(request.requested_date)}</strong>
@@ -4764,12 +4673,12 @@ export default function AdminDashboard() {
         {studentCredentials && (
           <div className={styles.modalBackdrop}>
             <section className={`${styles.modalCard} ${styles.credentialCard}`} role="dialog" aria-modal="true" aria-labelledby="student-credentials-title">
-              <header className={styles.modalHead}><div><span className={styles.applicationEyebrow}>ACCOUNT CREATED</span><h3 id="student-credentials-title">Student sign-in details</h3></div></header>
+              <header className={styles.modalHead}><div><span className={styles.applicationEyebrow}>ACCOUNT CREATED</span><h3 id="student-credentials-title">{studentCredentials.role === 'teacher' ? 'Teacher' : 'Student'} sign-in details</h3></div></header>
               <div className={styles.credentialBody}>
                 <p>Share these details through a private, school-approved channel. The temporary password is shown only now.</p>
                 <div className={styles.credentialEmail}><strong>Email</strong><br />{studentCredentials.email}</div>
                 <label htmlFor="student-temporary-password">Temporary password<input className={styles.credentialInput} id="student-temporary-password" readOnly value={studentCredentials.password} onFocus={e => e.target.select()} /></label>
-                <p>The student will choose a new password at first sign-in.</p>
+                <p>The {studentCredentials.role === 'teacher' ? 'teacher' : 'student'} will choose a new password at first sign-in.</p>
               </div>
               <div className={styles.credentialActions}><button className={styles.secondaryBtn} type="button" onClick={async () => { try { await navigator.clipboard.writeText(studentCredentials.password); notify('Temporary password copied.', 'success'); } catch { notify('Select the password above to copy it.', 'warning'); } }}><i className="bi bi-copy" aria-hidden="true" /> Copy password</button><button className={styles.primary} type="button" onClick={() => setStudentCredentials(null)}>Done</button></div>
             </section>
@@ -5715,7 +5624,7 @@ function AutoArchivedPanel({ users = [], onRestore }) {
                   <span className={styles.autoBadge}>Auto-archived</span>
                   <span>
                     {formatDateTime(user.archived_at)}
-                    {user.archived_reason ? ` · ${user.archived_reason}` : ""}
+                    {user.archived_reason ? ` Â· ${user.archived_reason}` : ""}
                   </span>
                 </span>
               </span>

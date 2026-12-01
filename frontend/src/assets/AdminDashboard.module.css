@@ -6,7 +6,14 @@
 }
 
 /* Applications and account handoff */
-.applicationWorkspace { max-width: 1180px; display: grid; gap: var(--space-6); }
+.applicationWorkspace { width: 100%; max-width: 1180px; margin-inline: auto; display: grid; gap: var(--space-6); }
+.applicationStart { width: min(100%, 720px); margin: clamp(24px, 6vh, 64px) auto; padding: clamp(24px, 4vw, 40px); display: grid; justify-items: start; gap: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--neu-shadow-md); }
+.applicationStartIcon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: var(--radius-md); background: var(--surface-recessed); color: var(--primary-mid); font-size: 1.5rem; }
+.applicationStart h2 { margin: 0; color: var(--primary); font-size: clamp(1.5rem, 2vw, 2rem); line-height: 1.2; }
+.applicationStart p { max-width: 560px; margin: 0; color: var(--muted); font-size: .95rem; line-height: 1.7; }
+.applicationStartSteps { width: 100%; display: grid; gap: var(--space-3); margin: var(--space-2) 0; padding: var(--space-4); border-radius: var(--radius-md); background: var(--surface-soft); list-style: none; }
+.applicationStartSteps li { display: flex; align-items: center; gap: var(--space-3); color: var(--text-mid); font-size: .85rem; }
+.applicationStartSteps li span { flex: 0 0 28px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--surface-recessed); color: var(--primary); font-size: .75rem; font-weight: 700; }
 .applicationHeader { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); }
 .applicationHeader h2 { margin: 4px 0; color: var(--primary); font-size: clamp(1.8rem, 2.3vw, 2.5rem); letter-spacing: -.02em; }
 .applicationHeader p, .applicationSectionHead p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
@@ -59,6 +66,20 @@
 .assessmentSummary div { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-soft); }
 .assessmentSummary dt { color: var(--text-mid); font-size: .85rem; font-weight: 600; }
 .assessmentSummary dd { margin: 4px 0 0; color: var(--primary); font-weight: 700; }
+.studentReviewProgress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0 0 var(--space-6); }
+.studentReviewProgressItem { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-soft); color: var(--muted); font-size: .85rem; }
+.studentReviewProgressItem span { flex: 0 0 28px; width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: var(--radius-pill); font-size: .75rem; font-weight: 700; }
+.studentReviewProgressActive { border-color: var(--primary-mid); color: var(--primary); }
+.studentReviewProgressActive span, .studentReviewProgressDone span { border-color: var(--primary); background: var(--primary); color: var(--surface-white); }
+.studentReviewContent { min-width: 0; }
+.studentReviewFinal { margin-top: var(--space-6); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-soft); }
+.studentReviewFinal h3 { margin: 0; color: var(--primary); font-size: 1.1rem; }
+.studentReviewFinal p { margin: 5px 0 var(--space-4); color: var(--muted); font-size: .85rem; }
+.studentReviewSummary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.studentReviewSummary dt { color: var(--muted); font-size: .75rem; font-weight: 600; }
+.studentReviewSummary dd { margin: 4px 0 0; color: var(--text); overflow-wrap: anywhere; }
+.studentReviewActions { display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.studentReviewRequirement { margin: var(--space-5) 0 0; color: var(--muted); font-size: .85rem; line-height: 1.6; }
 .credentialCard { max-width: 520px; }
 .credentialBody { display: grid; gap: var(--space-4); padding: var(--space-6); }
 .credentialBody p { margin: 0; color: var(--muted); line-height: 1.6; }
@@ -70,6 +91,7 @@
   .applicationRow { align-items: flex-start; flex-wrap: wrap; }
   .applicationActions { width: 100%; padding-left: 64px; }
   .assessmentSummary { grid-template-columns: 1fr; }
+  .studentReviewProgressItem { align-items: flex-start; flex-direction: column; font-size: .75rem; }
 }
 @media (max-width: 480px) {
   .applicationHeader { align-items: flex-start; }
@@ -78,6 +100,8 @@
   .applicationLinkRow { flex-direction: column; }
   .applicationActions { padding-left: 0; flex-wrap: wrap; }
   .credentialActions { flex-direction: column; }
+  .studentReviewSummary { grid-template-columns: 1fr; }
+  .studentReviewActions button { flex: 1; }
 }
 
 .page {

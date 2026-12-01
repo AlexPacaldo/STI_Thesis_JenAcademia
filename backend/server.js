@@ -1043,7 +1043,7 @@ async function authenticateSession(req, res) {
 async function requireSession(req, res, next) {
   const session = await authenticateSession(req, res);
   if (!session) return;
-  if (session.role === 'student' && session.studentSetupStatus === 1) {
+  if (['student', 'teacher'].includes(session.role) && session.studentSetupStatus === 1) {
     const path = req.originalUrl.split('?')[0];
     const allowed = studentSetupRouteAllowed({ userId: session.userId, passwordChanged: session.passwordChanged, method: req.method, path });
     if (!allowed) return res.status(403).json({ code: 'STUDENT_SETUP_REQUIRED', message: 'Complete your account setup first.' });
@@ -3339,8 +3339,8 @@ async function refreshProfileCompletion(userId) {
      SET profile_completed = (
        first_name IS NOT NULL AND TRIM(first_name) <> ''
        AND timezone IS NOT NULL AND TRIM(timezone) <> ''
-       AND CASE WHEN role = 'student' AND student_setup_status = 1 THEN FALSE
-                WHEN role = 'student' AND student_setup_status = 2 THEN password_changed = TRUE
+       AND CASE WHEN role IN ('student', 'teacher') AND student_setup_status = 1 THEN FALSE
+                WHEN role IN ('student', 'teacher') AND student_setup_status = 2 THEN password_changed = TRUE
                 ELSE profile_image_url IS NOT NULL AND TRIM(profile_image_url) <> '' END
      )
      WHERE user_id = ?`,
@@ -3354,8 +3354,8 @@ async function refreshAllProfileCompletion() {
      SET profile_completed = (
        first_name IS NOT NULL AND TRIM(first_name) <> ''
        AND timezone IS NOT NULL AND TRIM(timezone) <> ''
-       AND CASE WHEN role = 'student' AND student_setup_status = 1 THEN FALSE
-                WHEN role = 'student' AND student_setup_status = 2 THEN password_changed = TRUE
+       AND CASE WHEN role IN ('student', 'teacher') AND student_setup_status = 1 THEN FALSE
+                WHEN role IN ('student', 'teacher') AND student_setup_status = 2 THEN password_changed = TRUE
                 ELSE profile_image_url IS NOT NULL AND TRIM(profile_image_url) <> '' END
      )`
   );
@@ -6104,11 +6104,11 @@ app.post("/api/users/:id/profile-picture", requireSession, receiveProfilePicture
 });
 
 app.put('/api/users/:id/initial-password', requireSession, async (req, res) => {
-  if (!sessionMayActFor(req, req.params.id) || req.session.role !== 'student' || req.session.studentSetupStatus !== 1 || req.session.passwordChanged || !req.session.sessionId) return res.status(403).json({ message: 'This password setup is no longer available. Please sign in again.' });
+  if (!sessionMayActFor(req, req.params.id) || !['student', 'teacher'].includes(req.session.role) || req.session.studentSetupStatus !== 1 || req.session.passwordChanged || !req.session.sessionId) return res.status(403).json({ message: 'This password setup is no longer available. Please sign in again.' });
   const next = req.body?.next;
   if (typeof next !== 'string' || next.length < 8 || Buffer.byteLength(next, 'utf8') > 72) return res.status(400).json({ message: 'New password must be at least 8 characters and no more than 72 UTF-8 bytes.' });
   try {
-    const [rows] = await pool.query("SELECT password_hash FROM users WHERE user_id = ? AND role = 'student' AND student_setup_status = 1 AND password_changed = FALSE LIMIT 1", [req.session.userId]);
+    const [rows] = await pool.query("SELECT password_hash FROM users WHERE user_id = ? AND role IN ('student', 'teacher') AND student_setup_status = 1 AND password_changed = FALSE LIMIT 1", [req.session.userId]);
     if (!rows.length) return res.status(409).json({ message: 'Password setup has already been completed. Please sign in again.' });
     if (await bcrypt.compare(next, rows[0].password_hash)) return res.status(400).json({ message: 'Choose a new password different from your temporary password.' });
     const hash = await bcrypt.hash(next, 10);
@@ -6162,9 +6162,9 @@ app.put("/api/users/:id/password", requireSession, async (req, res) => {
 });
 
 app.post('/api/users/:id/student-setup', requireSession, async (req, res) => {
-  if (!sessionMayActFor(req, req.params.id) || req.session.role !== 'student') return res.status(403).json({ message: 'You can only complete your own setup.' });
+  if (!sessionMayActFor(req, req.params.id) || !['student', 'teacher'].includes(req.session.role)) return res.status(403).json({ message: 'You can only complete your own setup.' });
   try {
-    const [result] = await pool.query("UPDATE users SET student_setup_status = 2 WHERE user_id = ? AND role = 'student' AND student_setup_status = 1 AND password_changed = TRUE AND line_user_id IS NOT NULL", [req.params.id]);
+    const [result] = await pool.query("UPDATE users SET student_setup_status = 2 WHERE user_id = ? AND role IN ('student', 'teacher') AND student_setup_status = 1 AND password_changed = TRUE AND line_user_id IS NOT NULL", [req.params.id]);
     if (!result.affectedRows) return res.status(400).json({ message: 'Set your password and connect LINE before finishing setup.' });
     await refreshProfileCompletion(req.params.id);
     res.json({ message: 'Account setup complete.' });
@@ -6437,9 +6437,8 @@ app.post("/api/admin/users", requireAdminSession, async (req, res) => {
     }
 
     const defaultPassword = role === "teacher" ? "teacher" : "student";
-    const initialPassword = role === 'student'
+    const initialPassword = ['student', 'teacher'].includes(role)
       ? createStudentTemporaryPassword()
-      : role === 'teacher' ? crypto.randomBytes(32).toString("hex")
       : password || defaultPassword;
     const hash = await bcrypt.hash(initialPassword, 10);
     
@@ -6462,7 +6461,7 @@ app.post("/api/admin/users", requireAdminSession, async (req, res) => {
       detectedTimezone,
       role,
       profileCompleted,
-      role === 'student' ? 1 : 0,
+      ['student', 'teacher'].includes(role) ? 1 : 0,
       false,
     ]);
 
@@ -6559,29 +6558,12 @@ app.post("/api/admin/users", requireAdminSession, async (req, res) => {
 
     }
 
-    if (role === "teacher") {
-      setupInvite = await createAccountSetupInvite(pool, userId);
-      try {
-        inviteEmailResult = await sendAccountSetupInviteEmail({
-          email,
-          firstName,
-          role,
-          inviteUrl: setupInvite.inviteUrl,
-          expiresAt: setupInvite.expiresAt,
-        });
-      } catch (mailErr) {
-        console.error(`${role} account created, but invite email failed:`, mailErr);
-        inviteEmailResult = { sent: false, error: mailErr.message };
-      }
-    }
-
-    if (role === 'student') res.set('Cache-Control', 'no-store');
+    if (['student', 'teacher'].includes(role)) res.set('Cache-Control', 'no-store');
     res.json({
-      message: role === 'student' ? 'Student account created with a temporary password' : role === 'teacher'
-        ? `${role.charAt(0).toUpperCase() + role.slice(1)} account created and setup invite prepared`
+      message: ['student', 'teacher'].includes(role) ? `${role.charAt(0).toUpperCase() + role.slice(1)} account created with a temporary password`
         : `${role.charAt(0).toUpperCase() + role.slice(1)} account created`,
       userId,
-      temporaryPassword: role === 'student' ? initialPassword : undefined,
+      temporaryPassword: ['student', 'teacher'].includes(role) ? initialPassword : undefined,
       // Echoed back so the client can confirm the level the server computed from
       // the scores rather than the one it predicted.
       proficiencyLevel: studentLevelEvaluation?.level || null,

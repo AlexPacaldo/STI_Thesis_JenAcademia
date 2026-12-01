@@ -10,7 +10,8 @@ try {
   await server.listen(); const base = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await puppeteer.launch({ executablePath:process.env.BROWSER_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true, args:['--no-sandbox','--disable-dev-shm-usage'] });
   const page = await browser.newPage(); const errors = []; page.on('pageerror', error => errors.push(error.message));
-  const user = {id:999, firstName:'Test', lastName:'Student', email:'test@example.invalid', role:'student', country:'Philippines', timezone:'Asia/Manila', profileCompleted:false, passwordChanged:false, studentSetupStatus:1, profileImageUrl:'', status:'active'};
+  const role = process.env.SETUP_TEST_ROLE || 'student';
+  const user = {id:999, firstName:'Test', lastName:'Applicant', email:'test@example.invalid', role, country:'Philippines', timezone:'Asia/Manila', profileCompleted:false, passwordChanged:false, studentSetupStatus:1, profileImageUrl:'', status:'active'};
   await page.evaluateOnNewDocument(value => { localStorage.setItem('JenAcademia.user', JSON.stringify(value)); localStorage.setItem('jen-academia.session-token', 'isolated-test'); }, user);
   let bodySent;
   await page.setRequestInterception(true);
@@ -32,6 +33,9 @@ try {
   const inputs = await page.$$('input[type=password]'); await inputs[0].type('newpassword123'); await inputs[1].type('newpassword123');
   await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Set password').click());
   await page.waitForFunction(() => document.querySelector('#student-setup-title')?.textContent === 'Add a profile picture');
+  await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Skip for now').click());
+  await page.waitForFunction(() => document.querySelector('#student-setup-title')?.textContent === 'Connect LINE');
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Finish setup').disabled), true);
   assert.deepEqual(bodySent,{next:'newpassword123'}); assert.deepEqual(errors,[]);
-  console.log('Student first-time setup requests only a new password and proceeds to the optional picture.');
+  console.log(`${role} first-time setup requires a new password, allows skipping the picture, and requires LINE.`);
 } finally { if (browser) await browser.close(); await server.close(); }
