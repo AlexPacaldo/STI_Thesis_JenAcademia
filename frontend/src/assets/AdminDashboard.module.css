@@ -2415,107 +2415,6 @@
   color: var(--muted);
 }
 
-.reportsSection {
-  display: grid;
-  gap: 14px;
-}
-
-.reportGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.reportCard {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  min-width: 0;
-  padding: 18px;
-  border: 1px solid var(--border-mid);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-sm);
-}
-
-.reportCard h4 {
-  margin: 0;
-  font-size: 0.98rem;
-  font-weight: 800;
-  color: var(--text);
-}
-
-.reportCard > p {
-  margin: -8px 0 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.reportMetrics {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.reportMetric {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-  padding: 9px 10px;
-  border: 1px solid var(--border-mid);
-  border-radius: var(--radius-xs);
-  background: var(--surface-soft);
-  font-size: 0.78rem;
-  color: var(--text-mid);
-}
-
-.reportMetric span {
-  min-width: 0;
-}
-
-.reportMetric strong {
-  flex: 0 0 auto;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
-}
-
-.reportProgressLabel {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 0.8rem;
-  color: var(--text-mid);
-}
-
-.reportProgressLabel strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.reportProgressTrack {
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-recessed);
-  overflow: hidden;
-}
-
-.reportProgressFill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent-success);
-  transition: width 0.25s var(--ease-out);
-}
-
-.reportNote {
-  margin-top: -6px;
-  font-size: 0.76rem;
-  color: var(--muted);
-}
-
 .adminReports {
   display: grid;
   gap: 20px;
@@ -3097,16 +2996,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .reportGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @container (max-width: 560px) {
-  .reportGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .adminReportsHeader,
   .adminReportHeading {
     align-items: stretch;
