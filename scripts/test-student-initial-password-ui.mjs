@@ -22,6 +22,7 @@ try {
     if (request.method() === 'OPTIONS') return request.respond({status:204,headers});
     let body = {};
     if (url.pathname === '/api/users/999/initial-password') { bodySent = JSON.parse(request.postData()); user.passwordChanged = true; body = {message:'Password updated.'}; }
+    else if (url.pathname === '/api/users/999/student-setup') { user.studentSetupStatus = 2; user.profileCompleted = true; body = {message:'Setup complete.'}; }
     else if (url.pathname === '/api/users/999') body = {user};
     else if (url.pathname === '/api/users/999/line') body = {linked:false,setupRequired:true,configured:true,webhookConfigured:true};
     return request.respond({status:200,headers,body:JSON.stringify(body)});
@@ -33,9 +34,16 @@ try {
   const inputs = await page.$$('input[type=password]'); await inputs[0].type('newpassword123'); await inputs[1].type('newpassword123');
   await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Set password').click());
   await page.waitForFunction(() => document.querySelector('#student-setup-title')?.textContent === 'Add a profile picture');
-  await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Skip for now').click());
-  await page.waitForFunction(() => document.querySelector('#student-setup-title')?.textContent === 'Connect LINE');
-  assert.equal(await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Finish setup').disabled), true);
+  if (role === 'teacher') {
+    assert.equal(await page.evaluate(() => document.body.textContent.includes('Connect LINE')), false);
+    await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Skip and finish').click());
+    await page.waitForFunction(() => document.body.textContent.includes('You can head to your dashboard'));
+    assert.equal(user.studentSetupStatus, 2);
+  } else {
+    await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Skip for now').click());
+    await page.waitForFunction(() => document.querySelector('#student-setup-title')?.textContent === 'Connect LINE');
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Finish setup').disabled), true);
+  }
   assert.deepEqual(bodySent,{next:'newpassword123'}); assert.deepEqual(errors,[]);
-  console.log(`${role} first-time setup requires a new password, allows skipping the picture, and requires LINE.`);
+  console.log(`${role} first-time setup requires a new password and allows skipping the picture${role === 'student' ? ', with LINE required' : ''}.`);
 } finally { if (browser) await browser.close(); await server.close(); }

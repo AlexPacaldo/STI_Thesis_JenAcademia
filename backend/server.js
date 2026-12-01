@@ -6164,8 +6164,8 @@ app.put("/api/users/:id/password", requireSession, async (req, res) => {
 app.post('/api/users/:id/student-setup', requireSession, async (req, res) => {
   if (!sessionMayActFor(req, req.params.id) || !['student', 'teacher'].includes(req.session.role)) return res.status(403).json({ message: 'You can only complete your own setup.' });
   try {
-    const [result] = await pool.query("UPDATE users SET student_setup_status = 2 WHERE user_id = ? AND role IN ('student', 'teacher') AND student_setup_status = 1 AND password_changed = TRUE AND line_user_id IS NOT NULL", [req.params.id]);
-    if (!result.affectedRows) return res.status(400).json({ message: 'Set your password and connect LINE before finishing setup.' });
+    const [result] = await pool.query("UPDATE users SET student_setup_status = 2 WHERE user_id = ? AND role IN ('student', 'teacher') AND student_setup_status = 1 AND password_changed = TRUE AND (role = 'teacher' OR line_user_id IS NOT NULL)", [req.params.id]);
+    if (!result.affectedRows) return res.status(400).json({ message: req.session.role === 'teacher' ? 'Set your password before finishing setup.' : 'Set your password and connect LINE before finishing setup.' });
     await refreshProfileCompletion(req.params.id);
     res.json({ message: 'Account setup complete.' });
   } catch (err) { console.error('Student setup error:', err); res.status(500).json({ message: 'Could not finish account setup.' }); }

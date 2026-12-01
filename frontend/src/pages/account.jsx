@@ -458,7 +458,7 @@ export default function Account() {
   }, [navigate, storedUser]);
 
   useEffect(() => {
-    if (!user?.id || (user.role !== "student" && !(user.role === "teacher" && user.studentSetupStatus === 1)) || (user.studentSetupStatus === 1 && !user.passwordChanged)) return undefined;
+    if (!user?.id || user.role !== "student" || (user.studentSetupStatus === 1 && !user.passwordChanged)) return undefined;
     let ignore = false;
     setLineCheckError("");
     setLineState({ loading: true, linked: false, usable: false });
@@ -902,17 +902,17 @@ export default function Account() {
 
   function renderStudentInitialSetup() {
     const step = studentSetupStep ?? (user.passwordChanged ? 1 : 0);
-    const activeStep = step === 0 && !user.passwordChanged ? 0 : step < 2 ? 1 : 2;
-    const titles = ['Set your password', 'Add a profile picture', 'Connect LINE'];
+    const activeStep = step === 0 && !user.passwordChanged ? 0 : user.role === 'teacher' || step < 2 ? 1 : 2;
+    const titles = user.role === 'teacher' ? ['Set your password', 'Add a profile picture'] : ['Set your password', 'Add a profile picture', 'Connect LINE'];
     const icons = ['bi-key', 'bi-person-circle', 'bi-chat-dots'];
     return (
       <section className={`${styles.firstSetupCard} ${styles.studentSetupCard}`} aria-labelledby="student-setup-title">
         <div className={styles.studentSetupBrand}>JEN ACADEMIA <span>/</span> ACCOUNT SETUP</div>
-        <div className={styles.studentSetupProgress} aria-label={`Step ${activeStep + 1} of 3`}>
+        <div className={styles.studentSetupProgress} aria-label={`Step ${activeStep + 1} of ${titles.length}`}>
           {titles.map((title, index) => <div key={title} className={`${styles.studentSetupProgressItem} ${index <= activeStep ? styles.studentSetupProgressActive : ''}`}><span>{index < activeStep ? <i className="bi bi-check2" aria-hidden="true" /> : index + 1}</span><small>{index === 0 ? 'Password' : index === 1 ? 'Picture' : 'LINE'}</small></div>)}
         </div>
         <div className={styles.studentSetupIcon}><i className={`bi ${icons[activeStep]}`} aria-hidden="true" /></div>
-        <p className={styles.firstSetupStep}>Step {activeStep + 1} of 3</p>
+        <p className={styles.firstSetupStep}>Step {activeStep + 1} of {titles.length}</p>
         <h1 id="student-setup-title">{titles[activeStep]}</h1>
         {activeStep === 0 ? <>
           <p>Choose a new password for your account. You will use it the next time you sign in.</p>
@@ -925,7 +925,7 @@ export default function Account() {
         </> : activeStep === 1 ? <>
           <p>This is optional. You can add or change your picture later.</p>
           <div className={styles.studentSetupPicture}>{user.profileImageUrl ? <AuthenticatedImage className={styles.firstSetupAvatar} src={user.profileImageUrl} alt="Your profile" /> : <i className="bi bi-person" aria-hidden="true" />}</div>
-          <div className={`${styles.firstSetupActions} ${styles.studentSetupActions}`}><button type="button" className={styles.firstSetupSecondary} onClick={chooseProfilePicture} disabled={pictureUploading}>{user.profileImageUrl ? 'Change picture' : 'Choose picture'}</button><button type="button" className={styles.firstSetupPrimary} disabled={pictureUploading} onClick={() => setStudentSetupStep(2)}>{user.profileImageUrl ? 'Continue' : 'Skip for now'}</button></div>
+          <div className={`${styles.firstSetupActions} ${styles.studentSetupActions}`}><button type="button" className={styles.firstSetupSecondary} onClick={chooseProfilePicture} disabled={pictureUploading || saving}>{user.profileImageUrl ? 'Change picture' : 'Choose picture'}</button><button type="button" className={styles.firstSetupPrimary} disabled={pictureUploading || saving} onClick={user.role === 'teacher' ? finishStudentSetup : () => setStudentSetupStep(2)}>{saving ? 'Finishing...' : user.role === 'teacher' ? (user.profileImageUrl ? 'Finish setup' : 'Skip and finish') : user.profileImageUrl ? 'Continue' : 'Skip for now'}</button></div>
           {pictureUploading && <p role="status">Saving your picture...</p>}
         </> : <>
           <p>Connect LINE to receive class reminders.</p>
