@@ -631,7 +631,7 @@ export default function AdminReports({ onNavigateToTab }) {
                 <tbody>
                   {filteredRows.map((row, index) => (
                     <tr key={`${row.studentId || row.teacherId || row.student || row.book || row.date || "row"}-${index}`}>
-                      {columns.map(([key]) => {
+                      {columns.map(([key, label]) => {
                         const verification = key === "verification"
                           ? getVerificationPresentation(row.verificationCode)
                           : null;
@@ -650,7 +650,7 @@ export default function AdminReports({ onNavigateToTab }) {
 
                         if (isPersonColumn) {
                           return (
-                            <td key={key} className={cellClassName}>
+                            <td key={key} className={cellClassName} data-label={label}>
                               {personId ? (
                                 <span className={styles.adminReportPerson}>
                                   <span className={styles.adminReportAvatar} aria-hidden="true">
@@ -671,7 +671,7 @@ export default function AdminReports({ onNavigateToTab }) {
                         }
                         if (activeReport === "assignments" && key === "proficiency" && value !== "—") {
                           return (
-                            <td key={key} className={cellClassName}>
+                            <td key={key} className={cellClassName} data-label={label}>
                               <span className={`${styles.adminReportBadge} ${styles.adminReportBadgeInfo}`}>
                                 {value}
                               </span>
@@ -681,7 +681,7 @@ export default function AdminReports({ onNavigateToTab }) {
                         if (activeReport === "assignments" && key === "assignment") {
                           const isAssigned = value === "Assigned";
                           return (
-                            <td key={key} className={cellClassName}>
+                            <td key={key} className={cellClassName} data-label={label}>
                               <span
                                 className={`${styles.adminReportBadge} ${
                                   isAssigned ? styles.adminReportBadgeSuccess : styles.adminReportBadgeNeutral
@@ -698,7 +698,7 @@ export default function AdminReports({ onNavigateToTab }) {
                         }
                         if (status && value !== "—") {
                           return (
-                            <td key={key} className={cellClassName}>
+                            <td key={key} className={cellClassName} data-label={label}>
                               <span className={`${styles.adminReportBadge} ${status.className}`}>
                                 {status.icon && (
                                   <i className={`bi ${status.icon}`} aria-hidden="true" />
@@ -710,7 +710,7 @@ export default function AdminReports({ onNavigateToTab }) {
                         }
                         if (activeReport === "library" && key === "book") {
                           return (
-                            <td key={key} className={cellClassName}>
+                            <td key={key} className={cellClassName} data-label={label}>
                               <span className={styles.adminReportBook}>
                                 <i className="bi bi-book" aria-hidden="true" />
                                 <strong title={value}>{value}</strong>
@@ -722,6 +722,7 @@ export default function AdminReports({ onNavigateToTab }) {
                           <td
                             key={key}
                             className={cellClassName}
+                            data-label={label}
                           >
                             {verification && value !== "—" ? (
                               <span className={`${styles.adminReportBadge} ${verification.className}`}>

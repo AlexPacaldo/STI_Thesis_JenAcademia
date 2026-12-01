@@ -2639,7 +2639,7 @@
 }
 
 .adminAssignmentTable {
-  min-width: 840px;
+  min-width: 100%;
 }
 
 .adminAssignmentTable th:nth-child(1) { width: 20%; }
@@ -2649,7 +2649,7 @@
 .adminAssignmentTable th:nth-child(5) { width: 15%; }
 
 .adminClassActivityTable {
-  min-width: 1000px;
+  min-width: 100%;
 }
 
 .adminClassActivityTable th:nth-child(1) { width: 10%; }
@@ -2661,7 +2661,7 @@
 .adminClassActivityTable th:nth-child(7) { width: 19%; }
 
 .adminEngagementTable {
-  min-width: 1000px;
+  min-width: 100%;
 }
 
 .adminEngagementTable th:nth-child(1),
@@ -2673,21 +2673,21 @@
 .adminEngagementTable th:nth-child(7) { width: 14%; }
 
 .adminPackagesTable {
-  min-width: 1180px;
+  min-width: 100%;
 }
 
-.adminPackagesTable th:nth-child(1) { width: 15%; }
-.adminPackagesTable th:nth-child(2) { width: 16%; }
-.adminPackagesTable th:nth-child(3) { width: 14%; }
-.adminPackagesTable th:nth-child(4) { width: 8%; }
+.adminPackagesTable th:nth-child(1) { width: 17%; }
+.adminPackagesTable th:nth-child(2) { width: 15%; }
+.adminPackagesTable th:nth-child(3) { width: 13%; }
+.adminPackagesTable th:nth-child(4) { width: 9%; }
 .adminPackagesTable th:nth-child(5) { width: 8%; }
 .adminPackagesTable th:nth-child(6) { width: 9%; }
-.adminPackagesTable th:nth-child(7) { width: 10%; }
+.adminPackagesTable th:nth-child(7) { width: 9%; }
 .adminPackagesTable th:nth-child(8),
 .adminPackagesTable th:nth-child(9) { width: 10%; }
 
 .adminAccountsTable {
-  min-width: 720px;
+  min-width: 100%;
 }
 
 .adminAccountsTable th:nth-child(1) { width: 20%; }
@@ -2696,7 +2696,7 @@
 .adminAccountsTable th:nth-child(4) { width: 20%; }
 
 .adminLibraryTable {
-  min-width: 900px;
+  min-width: 100%;
 }
 
 .adminLibraryTable th:nth-child(1) { width: 32%; }
@@ -2847,6 +2847,19 @@
   font-size: 0.74rem;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.adminPackagesTable th {
+  font-size: 0.68rem;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+
+.adminPackagesTable th,
+.adminPackagesTable td {
+  padding: 9px 6px;
+  font-size: 0.75rem;
 }
 
 .adminReportTable th.adminReportTableNumeric,
@@ -3277,6 +3290,93 @@
     justify-self: stretch;
     max-width: none;
   }
+
+  .adminReportTableWrap {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .adminReportTable {
+    display: block;
+    min-width: 0;
+    table-layout: auto;
+  }
+
+  .adminReportTable thead {
+    display: none;
+  }
+
+  .adminReportTable tbody {
+    display: grid;
+    gap: 12px;
+  }
+
+  .adminReportTable tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius-md);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .adminReportTable tbody tr,
+  .adminReportTable tbody tr:nth-child(even),
+  .adminReportTable tbody tr:hover {
+    background: var(--surface-raised);
+  }
+
+  .adminReportTable td {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px 12px;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .adminReportTable tbody tr td {
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .adminReportTable td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: left;
+  }
+
+  .adminReportTable td > .adminReportBadge {
+    justify-self: end;
+  }
+
+  .adminReportTable tbody tr td:nth-last-child(-n + 2) {
+    border-bottom: 0;
+  }
+
+  .adminReportPerson,
+  .adminReportEmptyPerson,
+  .adminReportBook {
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  .adminReportPersonName,
+  .adminReportBook strong {
+    min-width: 0;
+  }
+
+  .adminReportTable td.adminReportTableNumeric {
+    text-align: right;
+  }
 }
 
 @container (max-width: 560px) {
@@ -3311,6 +3411,20 @@
 
   .adminReportSummary {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 460px) {
+  .adminReportTable tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adminReportTable tbody tr td:nth-last-child(-n + 2) {
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .adminReportTable tbody tr td:last-child {
+    border-bottom: 0;
   }
 }
 
