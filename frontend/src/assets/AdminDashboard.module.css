@@ -2716,10 +2716,12 @@
 }
 
 .adminReportPerson {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 9px;
+  width: 100%;
   min-width: 0;
+  overflow: hidden;
 }
 
 .adminReportAvatar {
@@ -2738,6 +2740,7 @@
 
 .adminReportPersonName {
   display: block;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2750,27 +2753,40 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  max-width: 100%;
+  overflow: hidden;
   color: var(--muted);
   font-size: 0.78rem;
 }
 
+.adminReportEmptyPerson > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .adminReportEmptyPerson i {
+  flex: 0 0 auto;
   color: var(--primary-mid);
 }
 
 .adminReportBook {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 9px;
+  width: 100%;
   min-width: 0;
+  overflow: hidden;
   color: var(--text);
 }
 
 .adminReportBook i {
+  flex: 0 0 auto;
   color: var(--primary-mid);
 }
 
 .adminReportBook strong {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   font-weight: 700;
