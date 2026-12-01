@@ -268,6 +268,34 @@ function isTruncated(reportId, reports) {
   return false;
 }
 
+function describeReportsFailure(error) {
+  const status = error?.response?.status;
+  const serverMessage = String(error?.response?.data?.message || "").trim();
+
+  if (!error?.response) {
+    return {
+      message: `No response from the reports API at ${API}.`,
+      hint: `Browser network error${error?.code ? ` (${error.code})` : ""}. Check that the API is reachable and allows this site origin.`,
+    };
+  }
+  if (status === 404) {
+    return {
+      message: "The connected backend does not have the reports endpoint.",
+      hint: "Deploy the backend version that includes GET /api/admin/reports, then retry.",
+    };
+  }
+  if (status === 401 || status === 403) {
+    return {
+      message: serverMessage || "This session cannot read admin reports.",
+      hint: "Sign in again with an administrator account, then retry.",
+    };
+  }
+  return {
+    message: serverMessage || `The reports request failed with HTTP ${status}.`,
+    hint: status >= 500 ? "Check the backend logs for the report query error." : "Check the request and retry.",
+  };
+}
+
 export default function AdminReports({ onNavigateToTab }) {
   const defaults = getDefaultRange();
   const [from, setFrom] = useState(defaults.from);
@@ -277,13 +305,17 @@ export default function AdminReports({ onNavigateToTab }) {
   const [reports, setReports] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     if (!from || !to || from > to) {
       setLoading(false);
       setReports(null);
-      setError("Choose a valid date range with the start on or before the end.");
+      setError({
+        message: "Choose a valid date range with the start on or before the end.",
+        hint: "",
+      });
       return () => {
         cancelled = true;
       };
@@ -300,10 +332,7 @@ export default function AdminReports({ onNavigateToTab }) {
         if (cancelled) return;
         console.error("Could not load admin reports:", requestError);
         setReports(null);
-        setError(
-          requestError?.response?.data?.message ||
-            "Could not load reports. Check the connection and try again."
-        );
+        setError(describeReportsFailure(requestError));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -312,7 +341,7 @@ export default function AdminReports({ onNavigateToTab }) {
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
+  }, [from, to, retryCount]);
 
   const columns = getColumns(activeReport);
   const rows = useMemo(
@@ -420,7 +449,22 @@ export default function AdminReports({ onNavigateToTab }) {
           </label>
         </div>
 
-        {error && <div className={styles.adminReportError} role="alert">{error}</div>}
+        {error && (
+          <div className={styles.adminReportError} role="alert">
+            <div>
+              <strong>{error.message}</strong>
+              <p>{error.hint}</p>
+            </div>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              onClick={() => setRetryCount((count) => count + 1)}
+              disabled={loading}
+            >
+              Try again
+            </button>
+          </div>
+        )}
 
         {!error && (
           <div className={styles.adminReportSummary}>
