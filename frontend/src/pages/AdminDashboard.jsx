@@ -32,6 +32,7 @@ import {
 import CriteriaChipField, { CUSTOM_OPTION_VALUE } from "../components/CriteriaChipField.jsx";
 import AdminContractReviews from "../components/AdminContractReviews.jsx";
 import AdminOverview from "../components/AdminOverview.jsx";
+import AdminReports from "../components/AdminReports.jsx";
 import ContractExpiryBadge from "../components/ContractExpiryBadge.jsx";
 import { readStoredUser } from "../utils/sessionUser.js";
 import ModalPortal from "../utils/ModalPortal.jsx";
@@ -50,6 +51,7 @@ const ADMIN_TABS = [
   // and every item on it is a link into one of the tabs below - it is an index,
   // not another place to work.
   "overview",
+  "reports",
   "calendar",
   "books",
   "verifications",
@@ -2664,6 +2666,12 @@ export default function AdminDashboard() {
         {active === "overview" && (
           <section className={styles.card}>
             <AdminOverview onNavigateToTab={goToTab} />
+          </section>
+        )}
+
+        {active === "reports" && (
+          <section className={styles.card}>
+            <AdminReports onNavigateToTab={goToTab} />
           </section>
         )}
 

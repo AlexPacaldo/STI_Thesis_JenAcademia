@@ -21,6 +21,7 @@ import { readChatPage } from "./chatPagination.js";
 // the scheduler get swapped over by accident.
 import { archiveDormantAccounts as archiveDormantAccountsNow } from "./accountDormancy.js";
 import { fetchAdminOverview } from "./adminOverview.js";
+import { fetchAdminReports, validateAdminReportRange } from "./adminReports.js";
 import { createDbStore, ensureRateLimitsTable } from "./dbRateLimit.js";
 import {
   DB_CONNECTION_LIMIT,
@@ -7059,6 +7060,20 @@ app.get("/api/admin/overview", requireAdminSession, async (_req, res) => {
   } catch (err) {
     console.error("GET /api/admin/overview error:", err);
     res.status(500).json({ message: "Error loading the admin overview" });
+  }
+});
+
+app.get("/api/admin/reports", requireAdminSession, async (req, res) => {
+  const { from, to } = req.query;
+  const rangeError = validateAdminReportRange(from, to);
+  if (rangeError) return res.status(400).json({ message: rangeError });
+
+  try {
+    const reports = await fetchAdminReports(pool, { from, to });
+    res.json({ reports });
+  } catch (err) {
+    console.error("GET /api/admin/reports error:", err);
+    res.status(500).json({ message: "Error loading admin reports" });
   }
 });
 

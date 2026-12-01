@@ -113,6 +113,7 @@ function Sidebar({ isMobileOpen = false, onClose }) {
       // below is reachable from it - the tiles and the attention list link straight
       // into these tabs.
       { to: "/AdminDashboard?tab=overview", label: "Overview", icon: "bi-speedometer2" },
+      { to: "/AdminDashboard?tab=reports", label: "Reports", icon: "bi-file-earmark-bar-graph" },
       { to: "/AdminDashboard?tab=calendar", label: "Calendar", icon: "bi-calendar3" },
       { to: "/AdminDashboard?tab=books", label: "Books / Lessons", icon: "bi-book" },
       { to: "/AdminDashboard?tab=verifications", label: "Verifications", icon: "bi-shield-check" },

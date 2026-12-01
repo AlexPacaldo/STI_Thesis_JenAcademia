@@ -279,6 +279,35 @@ export default function AdminOverview({ onNavigateToTab }) {
     Number(students.archived?.total || 0) +
     Number(teachers.archived?.total || 0) +
     Number((people.admin?.archived || {}).total || 0);
+  const classReport = (overview?.trend || []).reduce(
+    (summary, day) => ({
+      total: summary.total + Number(day.total || 0),
+      completed: summary.completed + Number(day.completed || 0),
+      scheduled: summary.scheduled + Number(day.scheduled || 0),
+      cancelled: summary.cancelled + Number(day.cancelled || 0),
+      noShow: summary.noShow + Number(day.noShow || 0),
+    }),
+    { total: 0, completed: 0, scheduled: 0, cancelled: 0, noShow: 0 }
+  );
+  const classCompletionRate = classReport.total
+    ? Math.round((classReport.completed / classReport.total) * 100)
+    : 0;
+  const activeStudentCount = Number(students.active?.total || 0);
+  const activeTeacherCount = Number(teachers.active?.total || 0);
+  const activeAccountCount = activeStudentCount + activeTeacherCount;
+  const incompleteActiveProfiles =
+    Number(students.active?.pendingSetup || 0) +
+    Number(teachers.active?.pendingSetup || 0);
+  const profileCompletionRate = activeAccountCount
+    ? Math.round(((activeAccountCount - incompleteActiveProfiles) / activeAccountCount) * 100)
+    : 0;
+  const libraryCoverageRate = Number(library.activeBooks || 0)
+    ? Math.round(
+        ((Number(library.activeBooks || 0) - Number(library.booksWithoutLessons || 0)) /
+          Number(library.activeBooks || 0)) *
+          100
+      )
+    : 0;
 
   if (!overview && loading) {
     return <div className={styles.overviewEmpty}>Loading your overview...</div>;
@@ -381,6 +410,145 @@ export default function AdminOverview({ onNavigateToTab }) {
           }
           onClick={() => goToTab("archive")}
         />
+      </section>
+
+      <section className={styles.reportsSection} aria-labelledby="admin-reports-heading">
+        <div className={styles.overviewPanelHead}>
+          <div>
+            <h3 id="admin-reports-heading">Admin Reports</h3>
+            <p>Academy activity and readiness at a glance.</p>
+          </div>
+          <span className={styles.overviewCount}>Last {overview?.trend?.length || 7} days · live snapshot</span>
+        </div>
+
+        <div className={styles.reportGrid}>
+          <article className={styles.reportCard}>
+            <h4>Class outcomes</h4>
+            <p>Classes recorded in the reporting period.</p>
+            <div className={styles.reportMetrics}>
+              <div className={styles.reportMetric}>
+                <span>Total classes</span>
+                <strong>{classReport.total}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>Completed</span>
+                <strong>{classReport.completed}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>Scheduled</span>
+                <strong>{classReport.scheduled}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>Cancelled</span>
+                <strong>{classReport.cancelled}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>No-show</span>
+                <strong>{classReport.noShow}</strong>
+              </div>
+            </div>
+            <div className={styles.reportProgressLabel}>
+              <span>Completion rate</span>
+              <strong>{classReport.total ? `${classCompletionRate}%` : "—"}</strong>
+            </div>
+            <div
+              className={styles.reportProgressTrack}
+              role="progressbar"
+              aria-label="Class completion rate"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={classCompletionRate}
+            >
+              <span
+                className={styles.reportProgressFill}
+                style={{ width: `${classCompletionRate}%` }}
+              />
+            </div>
+            {!classReport.total && (
+              <span className={styles.reportNote}>No class activity recorded yet.</span>
+            )}
+          </article>
+
+          <article className={styles.reportCard}>
+            <h4>Account readiness</h4>
+            <p>Active students and teachers with finished setup.</p>
+            <div className={styles.reportMetrics}>
+              <div className={styles.reportMetric}>
+                <span>Active students</span>
+                <strong>{activeStudentCount}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>Active teachers</span>
+                <strong>{activeTeacherCount}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>Setup incomplete</span>
+                <strong>{incompleteActiveProfiles}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>Archived accounts</span>
+                <strong>{archivedUsers}</strong>
+              </div>
+            </div>
+            <div className={styles.reportProgressLabel}>
+              <span>Profiles complete</span>
+              <strong>{activeAccountCount ? `${profileCompletionRate}%` : "—"}</strong>
+            </div>
+            <div
+              className={styles.reportProgressTrack}
+              role="progressbar"
+              aria-label="Active student and teacher profile completion"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={profileCompletionRate}
+            >
+              <span className={styles.reportProgressFill} style={{ width: `${profileCompletionRate}%` }} />
+            </div>
+            {!activeAccountCount && (
+              <span className={styles.reportNote}>No active student or teacher accounts.</span>
+            )}
+          </article>
+
+          <article className={styles.reportCard}>
+            <h4>Learning library</h4>
+            <p>Course and lesson availability for active books.</p>
+            <div className={styles.reportMetrics}>
+              <div className={styles.reportMetric}>
+                <span>Courses</span>
+                <strong>{Number(library.courses || 0)}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>Active books</span>
+                <strong>{Number(library.activeBooks || 0)}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>Lessons</span>
+                <strong>{Number(library.lessons || 0)}</strong>
+              </div>
+              <div className={styles.reportMetric}>
+                <span>Books without lessons</span>
+                <strong>{Number(library.booksWithoutLessons || 0)}</strong>
+              </div>
+            </div>
+            <div className={styles.reportProgressLabel}>
+              <span>Active books with lessons</span>
+              <strong>{Number(library.activeBooks || 0) ? `${libraryCoverageRate}%` : "—"}</strong>
+            </div>
+            <div
+              className={styles.reportProgressTrack}
+              role="progressbar"
+              aria-label="Active books with lessons"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={libraryCoverageRate}
+            >
+              <span className={styles.reportProgressFill} style={{ width: `${libraryCoverageRate}%` }} />
+            </div>
+            {!Number(library.activeBooks || 0) && (
+              <span className={styles.reportNote}>No active books to report.</span>
+            )}
+          </article>
+        </div>
       </section>
 
       <div className={styles.overviewSplit}>

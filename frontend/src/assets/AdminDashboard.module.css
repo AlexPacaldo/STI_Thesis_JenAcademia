@@ -2415,6 +2415,364 @@
   color: var(--muted);
 }
 
+.reportsSection {
+  display: grid;
+  gap: 14px;
+}
+
+.reportGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.reportCard {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+}
+
+.reportCard h4 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.reportCard > p {
+  margin: -8px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.reportMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reportMetric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-xs);
+  background: var(--surface-soft);
+  font-size: 0.78rem;
+  color: var(--text-mid);
+}
+
+.reportMetric span {
+  min-width: 0;
+}
+
+.reportMetric strong {
+  flex: 0 0 auto;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.reportProgressLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--text-mid);
+}
+
+.reportProgressLabel strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.reportProgressTrack {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-recessed);
+  overflow: hidden;
+}
+
+.reportProgressFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-success);
+  transition: width 0.25s var(--ease-out);
+}
+
+.reportNote {
+  margin-top: -6px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.adminReports {
+  display: grid;
+  gap: 20px;
+}
+
+.adminReportsHeader,
+.adminReportHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.adminReportsKicker {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.adminReportsHeader h2,
+.adminReportHeading h3 {
+  margin: 0;
+  color: var(--text);
+  font-weight: 800;
+}
+
+.adminReportsHeader h2 {
+  font-size: 1.55rem;
+}
+
+.adminReportsHeader p,
+.adminReportHeading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.adminReportExport {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid var(--primary);
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.adminReportExport:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.adminReportsControls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.adminReportsControls label {
+  display: grid;
+  gap: 5px;
+  min-width: 150px;
+  color: var(--text-mid);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.adminReportsControls input,
+.adminReportSearch input {
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+.adminReportsControls p {
+  flex: 1 1 280px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.adminReportTabs {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+}
+
+.adminReportTabs button {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--text-mid);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.adminReportTabs .adminReportTabActive {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.adminReportBody {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.adminReportSearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: min(100%, 280px);
+}
+
+.adminReportSearch > i {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+}
+
+.adminReportSearch input {
+  width: 100%;
+  padding-left: 35px;
+}
+
+.adminReportSummary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.adminReportSummaryItem {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.adminReportSummaryItem span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.adminReportSummaryItem strong {
+  color: var(--text);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.adminReportTableWrap {
+  width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.adminReportTable {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.adminReportTable th,
+.adminReportTable td {
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--border-mid);
+  font-size: 0.82rem;
+  vertical-align: middle;
+}
+
+.adminReportTable th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-soft);
+  color: var(--text-mid);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.adminReportTable td {
+  color: var(--text);
+}
+
+.adminReportTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.adminReportTable tbody tr:hover {
+  background: var(--surface-soft);
+}
+
+.adminReportError,
+.adminReportNotice,
+.adminReportState {
+  margin: 0;
+  padding: 13px 15px;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.adminReportError {
+  border: 1px solid var(--accent-danger);
+  background: var(--pill-danger);
+  color: var(--text-danger);
+}
+
+.adminReportNotice {
+  border: 1px solid var(--border-mid);
+  background: var(--pill-warn);
+  color: var(--text-warn);
+}
+
+.adminReportState {
+  border: 1px dashed var(--border-mid);
+  background: var(--surface-soft);
+  color: var(--muted);
+  text-align: center;
+}
+
 .overviewCount {
   font-size: 0.82rem;
   font-weight: 700;
@@ -2759,6 +3117,31 @@
 
 @container (max-width: 900px) {
   .overviewSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reportGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 560px) {
+  .reportGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .adminReportsHeader,
+  .adminReportHeading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .adminReportExport,
+  .adminReportSearch {
+    width: 100%;
+  }
+
+  .adminReportSummary {
     grid-template-columns: minmax(0, 1fr);
   }
 }
