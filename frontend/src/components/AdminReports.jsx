@@ -12,6 +12,14 @@ const REPORT_TABS = [
   { id: "accounts", label: "Accounts", icon: "bi-person-lines-fill" },
   { id: "library", label: "Learning library", icon: "bi-book" },
 ];
+const REPORT_TABLE_CLASSES = {
+  assignments: styles.adminAssignmentTable,
+  classes: styles.adminClassActivityTable,
+  engagement: styles.adminEngagementTable,
+  packages: styles.adminPackagesTable,
+  accounts: styles.adminAccountsTable,
+  library: styles.adminLibraryTable,
+};
 const NO_WRAP_REPORT_COLUMNS = new Set(["date", "time", "expires", "created"]);
 const NUMERIC_REPORT_COLUMNS = new Set([
   "total",
@@ -603,9 +611,7 @@ export default function AdminReports({ onNavigateToTab }) {
           filteredRows.length ? (
             <div className={styles.adminReportTableWrap}>
               <table
-                className={`${styles.adminReportTable} ${
-                  activeReport === "assignments" ? styles.adminAssignmentTable : ""
-                }`}
+                className={`${styles.adminReportTable} ${REPORT_TABLE_CLASSES[activeReport]}`}
               >
                 <thead>
                   <tr>
@@ -650,7 +656,9 @@ export default function AdminReports({ onNavigateToTab }) {
                                   <span className={styles.adminReportAvatar} aria-hidden="true">
                                     {getInitials(value)}
                                   </span>
-                                  <span className={styles.adminReportPersonName}>{value}</span>
+                                  <span className={styles.adminReportPersonName} title={value}>
+                                    {value}
+                                  </span>
                                 </span>
                               ) : (
                                 <span className={styles.adminReportEmptyPerson}>
@@ -705,7 +713,7 @@ export default function AdminReports({ onNavigateToTab }) {
                             <td key={key} className={cellClassName}>
                               <span className={styles.adminReportBook}>
                                 <i className="bi bi-book" aria-hidden="true" />
-                                <strong>{value}</strong>
+                                <strong title={value}>{value}</strong>
                               </span>
                             </td>
                           );

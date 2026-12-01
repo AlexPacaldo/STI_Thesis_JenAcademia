@@ -2633,6 +2633,7 @@
 .adminReportTable {
   width: 100%;
   min-width: 760px;
+  table-layout: fixed;
   border-collapse: collapse;
   text-align: left;
 }
@@ -2640,6 +2641,69 @@
 .adminAssignmentTable {
   min-width: 840px;
 }
+
+.adminAssignmentTable th:nth-child(1) { width: 20%; }
+.adminAssignmentTable th:nth-child(2) { width: 24%; }
+.adminAssignmentTable th:nth-child(3) { width: 24%; }
+.adminAssignmentTable th:nth-child(4) { width: 17%; }
+.adminAssignmentTable th:nth-child(5) { width: 15%; }
+
+.adminClassActivityTable {
+  min-width: 1000px;
+}
+
+.adminClassActivityTable th:nth-child(1) { width: 10%; }
+.adminClassActivityTable th:nth-child(2) { width: 8%; }
+.adminClassActivityTable th:nth-child(3) { width: 15%; }
+.adminClassActivityTable th:nth-child(4) { width: 17%; }
+.adminClassActivityTable th:nth-child(5) { width: 17%; }
+.adminClassActivityTable th:nth-child(6) { width: 14%; }
+.adminClassActivityTable th:nth-child(7) { width: 19%; }
+
+.adminEngagementTable {
+  min-width: 1000px;
+}
+
+.adminEngagementTable th:nth-child(1),
+.adminEngagementTable th:nth-child(2) { width: 21%; }
+.adminEngagementTable th:nth-child(3),
+.adminEngagementTable th:nth-child(4),
+.adminEngagementTable th:nth-child(5),
+.adminEngagementTable th:nth-child(6) { width: 11%; }
+.adminEngagementTable th:nth-child(7) { width: 14%; }
+
+.adminPackagesTable {
+  min-width: 1180px;
+}
+
+.adminPackagesTable th:nth-child(1) { width: 15%; }
+.adminPackagesTable th:nth-child(2) { width: 16%; }
+.adminPackagesTable th:nth-child(3) { width: 14%; }
+.adminPackagesTable th:nth-child(4) { width: 8%; }
+.adminPackagesTable th:nth-child(5) { width: 8%; }
+.adminPackagesTable th:nth-child(6) { width: 9%; }
+.adminPackagesTable th:nth-child(7) { width: 10%; }
+.adminPackagesTable th:nth-child(8),
+.adminPackagesTable th:nth-child(9) { width: 10%; }
+
+.adminAccountsTable {
+  min-width: 720px;
+}
+
+.adminAccountsTable th:nth-child(1) { width: 20%; }
+.adminAccountsTable th:nth-child(2) { width: 28%; }
+.adminAccountsTable th:nth-child(3) { width: 32%; }
+.adminAccountsTable th:nth-child(4) { width: 20%; }
+
+.adminLibraryTable {
+  min-width: 900px;
+}
+
+.adminLibraryTable th:nth-child(1) { width: 32%; }
+.adminLibraryTable th:nth-child(2) { width: 25%; }
+.adminLibraryTable th:nth-child(3) { width: 18%; }
+.adminLibraryTable th:nth-child(4),
+.adminLibraryTable th:nth-child(5) { width: 12.5%; }
 
 .adminReportTableNoWrap {
   white-space: nowrap;
@@ -2673,9 +2737,13 @@
 }
 
 .adminReportPersonName {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text);
   font-weight: 600;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .adminReportEmptyPerson {
@@ -2694,6 +2762,7 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  min-width: 0;
   color: var(--text);
 }
 
@@ -2702,7 +2771,11 @@
 }
 
 .adminReportBook strong {
+  min-width: 0;
+  overflow: hidden;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .adminReportBadge {
