@@ -1029,6 +1029,7 @@ async function authenticateSession(req, res) {
       isSuperAdmin: Boolean(account.is_super_admin),
       studentSetupStatus: Number(account.student_setup_status || 0),
       passwordChanged: Boolean(account.password_changed),
+      sessionId: claims.sid || null,
     };
     return req.session;
   } catch (err) {
@@ -6100,6 +6101,22 @@ app.post("/api/users/:id/profile-picture", requireSession, receiveProfilePicture
     console.error("POST /api/users/:id/profile-picture error:", err);
     res.status(500).json({ message: err.message || "Could not upload profile picture" });
   }
+});
+
+app.put('/api/users/:id/initial-password', requireSession, async (req, res) => {
+  if (!sessionMayActFor(req, req.params.id) || req.session.role !== 'student' || req.session.studentSetupStatus !== 1 || req.session.passwordChanged || !req.session.sessionId) return res.status(403).json({ message: 'This password setup is no longer available. Please sign in again.' });
+  const next = req.body?.next;
+  if (typeof next !== 'string' || next.length < 8 || Buffer.byteLength(next, 'utf8') > 72) return res.status(400).json({ message: 'New password must be at least 8 characters and no more than 72 UTF-8 bytes.' });
+  try {
+    const [rows] = await pool.query("SELECT password_hash FROM users WHERE user_id = ? AND role = 'student' AND student_setup_status = 1 AND password_changed = FALSE LIMIT 1", [req.session.userId]);
+    if (!rows.length) return res.status(409).json({ message: 'Password setup has already been completed. Please sign in again.' });
+    if (await bcrypt.compare(next, rows[0].password_hash)) return res.status(400).json({ message: 'Choose a new password different from your temporary password.' });
+    const hash = await bcrypt.hash(next, 10);
+    const [result] = await pool.query("UPDATE users SET password_hash = ?, password_changed = TRUE WHERE user_id = ? AND student_setup_status = 1 AND password_changed = FALSE AND password_hash = ?", [hash, req.session.userId, rows[0].password_hash]);
+    if (!result.affectedRows) return res.status(409).json({ message: 'Password setup has already changed. Please sign in again.' });
+    await refreshProfileCompletion(req.session.userId);
+    return res.json({ message: 'Password updated successfully!' });
+  } catch (err) { console.error('Initial student password error:', err); return res.status(500).json({ message: 'Could not set your password.' }); }
 });
 
 app.put("/api/users/:id/password", requireSession, async (req, res) => {

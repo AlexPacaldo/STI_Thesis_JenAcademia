@@ -881,7 +881,7 @@ export default function Account() {
     if (pwd.next !== pwd.confirm) { notify('The new passwords do not match.', 'error'); return; }
     setPwdSaving(true);
     try {
-      await axios.put(`${API}/api/users/${user.id}/password`, { current: pwd.current, next: pwd.next });
+      await axios.put(`${API}/api/users/${user.id}/initial-password`, { next: pwd.next });
       setPwd({ current: '', next: '', confirm: '' });
       await loadUser(user.id);
       setStudentSetupStep(1);
@@ -915,9 +915,8 @@ export default function Account() {
         <p className={styles.firstSetupStep}>Step {activeStep + 1} of 3</p>
         <h1 id="student-setup-title">{titles[activeStep]}</h1>
         {activeStep === 0 ? <>
-          <p>Use the temporary password from your administrator and choose a new password.</p>
+          <p>Choose a new password for your account. You will use it the next time you sign in.</p>
           <form className={`${styles.firstSetupForm} ${styles.studentSetupForm}`} onSubmit={setStudentInitialPassword}>
-            <label><span>Temporary password</span><PasswordInput label="temporary password" value={pwd.current} onChange={e => setPwd({...pwd, current:e.target.value})} autoComplete="current-password" required /></label>
             <label><span>New password</span><PasswordInput label="new password" value={pwd.next} onChange={e => setPwd({...pwd, next:e.target.value})} autoComplete="new-password" required /><small>Use at least 8 characters.</small></label>
             <label><span>Confirm new password</span><PasswordInput label="confirm new password" value={pwd.confirm} onChange={e => setPwd({...pwd, confirm:e.target.value})} autoComplete="new-password" required /></label>
             <button className={styles.firstSetupPrimary} disabled={pwdSaving}>{pwdSaving ? 'Saving...' : 'Set password'}</button>
