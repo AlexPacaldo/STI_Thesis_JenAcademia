@@ -357,8 +357,11 @@ export default function AdminReports({ onNavigateToTab }) {
           <input type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} />
         </label>
         <p>
-          Date range applies to class activity, student engagement, and packages created. Assignment,
-          account, and library reports show current data.
+          <i className="bi bi-info-circle" aria-hidden="true" />
+          <span>
+            Date range applies to class activity, student engagement, and packages created. Assignment,
+            account, and library reports show current data.
+          </span>
         </p>
       </section>
 

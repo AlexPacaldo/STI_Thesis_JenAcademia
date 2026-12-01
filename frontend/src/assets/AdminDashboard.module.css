@@ -2417,7 +2417,9 @@
 
 .adminReports {
   display: grid;
-  gap: 20px;
+  gap: clamp(16px, 2vw, 22px);
+  min-width: 0;
+  container-type: inline-size;
 }
 
 .adminReportsHeader,
@@ -2446,7 +2448,7 @@
 }
 
 .adminReportsHeader h2 {
-  font-size: 1.55rem;
+  font-size: clamp(1.4rem, 2vw, 1.7rem);
 }
 
 .adminReportsHeader p,
@@ -2454,23 +2456,28 @@
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.adminReportsHeader p {
+  max-width: 76ch;
 }
 
 .adminReportsControls {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(140px, 160px)) minmax(0, 1fr);
   align-items: end;
-  flex-wrap: wrap;
   gap: 12px;
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--border-mid);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface-soft);
 }
 
 .adminReportsControls label {
   display: grid;
   gap: 5px;
-  min-width: 150px;
+  min-width: 0;
   color: var(--text-mid);
   font-size: 0.78rem;
   font-weight: 700;
@@ -2478,8 +2485,10 @@
 
 .adminReportsControls input,
 .adminReportSearch input {
-  min-height: 38px;
-  padding: 7px 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 11px;
   border: 1px solid var(--border-mid);
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
@@ -2488,27 +2497,35 @@
 }
 
 .adminReportsControls p {
-  flex: 1 1 280px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
   margin: 0;
   color: var(--muted);
   font-size: 0.78rem;
   line-height: 1.45;
 }
 
+.adminReportsControls p i {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--primary-mid);
+}
+
 .adminReportTabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  padding-bottom: 4px;
-  overflow-x: auto;
 }
 
 .adminReportTabs button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   gap: 8px;
-  min-height: 40px;
-  padding: 9px 13px;
+  min-height: 42px;
+  padding: 9px 12px;
   border: 1px solid var(--border-mid);
   border-radius: var(--radius-pill);
   background: var(--surface-raised);
@@ -2516,7 +2533,16 @@
   font: inherit;
   font-size: 0.82rem;
   font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
   cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.adminReportTabs button:not(.adminReportTabActive):hover {
+  border-color: var(--primary-mid);
+  background: var(--surface-soft);
+  color: var(--primary);
 }
 
 .adminReportTabs .adminReportTabActive {
@@ -2531,11 +2557,28 @@
   min-width: 0;
 }
 
+.adminReportHeading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(220px, 320px);
+  align-items: center;
+}
+
+.adminReportHeading > div {
+  min-width: 0;
+}
+
+.adminReportHeading .secondaryBtn {
+  white-space: nowrap;
+}
+
 .adminReportSearch {
   position: relative;
   display: flex;
   align-items: center;
-  min-width: min(100%, 280px);
+  justify-self: end;
+  width: 100%;
+  max-width: 320px;
+  min-width: 0;
 }
 
 .adminReportSearch > i {
@@ -2545,7 +2588,6 @@
 }
 
 .adminReportSearch input {
-  width: 100%;
   padding-left: 35px;
 }
 
@@ -2995,18 +3037,62 @@
   .overviewSplit {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
+@container (max-width: 760px) {
+  .adminReportsControls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .adminReportsControls p {
+    grid-column: 1 / -1;
+  }
+
+  .adminReportHeading {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .adminReportSearch {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    max-width: none;
+  }
 }
 
 @container (max-width: 560px) {
-  .adminReportsHeader,
-  .adminReportHeading {
+  .adminReportsHeader {
     align-items: stretch;
     flex-direction: column;
   }
 
+  .adminReportsControls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+  }
+
+  .adminReportsControls p {
+    grid-column: 1 / -1;
+  }
+
+  .adminReportTabs button {
+    flex: 1 1 calc(50% - 8px);
+    white-space: normal;
+    padding-inline: 8px;
+  }
+
+  .adminReportHeading {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .adminReportHeading .secondaryBtn {
+    justify-self: start;
+  }
+
   .adminReportSearch {
-    width: 100%;
+    grid-column: auto;
+    justify-self: stretch;
+    max-width: none;
   }
 
   .adminReportSummary {
