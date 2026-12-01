@@ -23,15 +23,15 @@ try {
     return request.respond({ status:200, headers, body:JSON.stringify({ courses:[{course_id:1,course_name:'Conversational English'}] }) });
   });
   async function click(label) { await page.evaluate(text => { const button = [...document.querySelectorAll('button')].find(item => item.textContent.trim() === text); if (!button) throw Error(`Missing ${text}`); button.click(); }, label); }
-  async function step(title) { await page.waitForFunction(text => document.querySelector('#application-step-heading')?.textContent === text, {}, title); }
+  async function step(title) { await page.waitForFunction(text => document.querySelector('#application-step-heading')?.textContent.replace(/\s*\*$/, '') === text, {}, title); }
   async function details() {
-    const inputs = await page.$$('input');
+    const inputs = await page.$$('input:not([type=file])');
     await inputs[0].type('Test'); await inputs[1].type('Applicant'); await inputs[2].type('test@example.invalid');
     await page.evaluate(() => { const input = document.querySelector('input[type=date]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '2000-01-01'); input.dispatchEvent(new Event('input', {bubbles:true})); input.dispatchEvent(new Event('change', {bubbles:true})); });
     await page.select('select', 'Philippines'); await click('Next');
   }
   await page.goto(`${base}/apply/student`, {waitUntil:'domcontentloaded'}); await step('About you'); await details(); await step('Choose a course');
-  await click('Next'); assert.match(await page.$eval('[role=alert]', e => e.textContent), /choose a course/i);
+  assert.equal(await page.$eval('button[type=submit]', e => e.disabled), true);
   await page.click('input[type=radio]'); await click('Next'); await step('Choose your classes');
   await page.select('select', '15'); const selects = await page.$$('select'); await selects[1].select('25'); await click('Next'); await step('What do you want to learn?');
   await page.click('input[type=checkbox]'); await click('Next'); await step('What would you like to practise?'); await click('Back'); await step('What do you want to learn?');

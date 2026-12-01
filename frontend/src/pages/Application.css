@@ -19,12 +19,20 @@
 .application-choice:has(input:checked) { border-color: var(--primary-mid); background: var(--pill-success); color: var(--primary); }
 .application-choice:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .application-choice input { accent-color: var(--primary-mid); }
+.application-other { margin-top: var(--space-4); max-width: 32rem; }
+.application-resume { margin-bottom: var(--space-5); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--surface); }
+.application-resume p { margin: 8px 0; color: var(--muted); font-size: .85rem; }
+.application-resume input[type=file] { font-size: .85rem; max-width: 100%; }
 .application-submit { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.application-next-actions { display: flex; align-items: center; gap: var(--space-3); }
 .application-submit p { margin: 0; color: var(--muted); font-size: .85rem; }
 .application-page button { min-height: 50px; padding: 12px 24px; border: 0; border-radius: var(--control-radius); background: var(--primary); color: var(--surface-white); font-weight: 700; cursor: pointer; transition: background var(--duration-fast) var(--ease-out); }
 .application-page button:hover:not(:disabled) { background: var(--primary-mid); }
 .application-page button:disabled { opacity: .55; cursor: not-allowed; }
+.application-submit button[type=submit]:disabled { background: #d5dcd7; color: #68766e; opacity: 1; }
 .application-message { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-recessed); color: var(--text-mid); }
+.application-required { color: var(--text-danger); }
+.application-required-note { margin: 0 0 var(--space-4); color: var(--muted); font-size: .8rem; font-weight: 600; }
 .application-role { margin-bottom: var(--space-5); }
 .application-progress { margin-bottom: var(--space-6); }
 .application-progress-copy { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; color: var(--muted); font-size: .85rem; font-weight: 600; }

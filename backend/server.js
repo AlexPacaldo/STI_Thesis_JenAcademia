@@ -6289,12 +6289,14 @@ app.post("/api/admin/recommend-teacher", requireAdminSession, limitMatchInsights
 // response is only pre-filled form state: the admin confirms it and the real
 // insert still happens on POST /api/admin/users.
 //
-// Requires a signed admin session (see requireAdminSession) and is bounded by
-// the rate limiters above. Note that requireAdmin, used by the book and lesson
+// The admin endpoint requires a signed session; the application endpoint is
+// public so prospective teachers can use it. Both share the rate limiters.
+// Note that requireAdmin, used by the book and lesson
 // routes, still trusts an admin_id supplied in the request body and is not
 // session based; migrating those routes onto requireAdminSession is still
 // outstanding.
-app.post("/api/admin/parse-resume", requireAdminSession, limitResumeParsingTotal, limitResumeParsing, (req, res, next) =>
+app.post(["/api/admin/parse-resume", "/api/applications/parse-resume"], (req, res, next) =>
+  req.path === "/api/admin/parse-resume" ? requireAdminSession(req, res, next) : next(), limitResumeParsingTotal, limitResumeParsing, (req, res, next) =>
   // Multer raises filter/size errors in middleware, before the route body runs,
   // and there is no global error handler, so without this wrapper they would
   // surface as Express's default HTML error page.
