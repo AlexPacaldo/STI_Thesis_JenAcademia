@@ -13,6 +13,17 @@ const REPORT_TABS = [
   { id: "library", label: "Learning library", icon: "bi-book" },
 ];
 const NO_WRAP_REPORT_COLUMNS = new Set(["date", "time", "expires", "created"]);
+const NUMERIC_REPORT_COLUMNS = new Set([
+  "total",
+  "completed",
+  "scheduled",
+  "cancelled",
+  "noShow",
+  "used",
+  "remaining",
+  "lessons",
+  "published",
+]);
 const VERIFICATION_STATUS_PRESENTATION = {
   verified: {
     label: "Verified",
@@ -55,6 +66,68 @@ const VERIFICATION_STATUS_PRESENTATION = {
     className: styles.adminReportBadgeNeutral,
   },
 };
+const REPORT_STATUS_PRESENTATION = {
+  active: {
+    label: "Active",
+    icon: "bi-check-circle-fill",
+    className: styles.adminReportBadgeSuccess,
+  },
+  completed: {
+    label: "Completed",
+    icon: "bi-check-circle-fill",
+    className: styles.adminReportBadgeSuccess,
+  },
+  complete: {
+    label: "Complete",
+    icon: "bi-check-circle-fill",
+    className: styles.adminReportBadgeSuccess,
+  },
+  scheduled: {
+    label: "Scheduled",
+    icon: "bi-clock",
+    className: styles.adminReportBadgeInfo,
+  },
+  cancelled: {
+    label: "Cancelled",
+    icon: "bi-x-circle",
+    className: styles.adminReportBadgeWarning,
+  },
+  "no-show": {
+    label: "No-show",
+    icon: "bi-person-x",
+    className: styles.adminReportBadgeWarning,
+  },
+  expired: {
+    label: "Expired",
+    icon: "bi-clock-history",
+    className: styles.adminReportBadgeWarning,
+  },
+  incomplete: {
+    label: "Incomplete",
+    icon: "bi-exclamation-triangle-fill",
+    className: styles.adminReportBadgeWarning,
+  },
+  archived: {
+    label: "Archived",
+    icon: "bi-archive",
+    className: styles.adminReportBadgeNeutral,
+  },
+  student: {
+    label: "Student",
+    icon: "bi-person",
+    className: styles.adminReportBadgeInfo,
+  },
+  teacher: {
+    label: "Teacher",
+    icon: "bi-person-video3",
+    className: styles.adminReportBadgeInfo,
+  },
+  admin: {
+    label: "Admin",
+    icon: "bi-shield-check",
+    className: styles.adminReportBadgeInfo,
+  },
+};
 
 function getVerificationPresentation(value) {
   const status = String(value || "").trim().toLowerCase();
@@ -71,6 +144,18 @@ function getVerificationPresentation(value) {
   return {
     label: status.replace(/[_-]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase()),
     icon: "bi-info-circle",
+    className: styles.adminReportBadgeNeutral,
+  };
+}
+
+function getReportStatusPresentation(value) {
+  const status = String(value || "").trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(REPORT_STATUS_PRESENTATION, status)) {
+    return REPORT_STATUS_PRESENTATION[status];
+  }
+  return {
+    label: status.replace(/[_-]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase()) || "—",
+    icon: "",
     className: styles.adminReportBadgeNeutral,
   };
 }
@@ -524,15 +609,17 @@ export default function AdminReports({ onNavigateToTab }) {
               >
                 <thead>
                   <tr>
-                    {columns.map(([key, label]) => (
-                      <th
-                        key={label}
-                        scope="col"
-                        className={NO_WRAP_REPORT_COLUMNS.has(key) ? styles.adminReportTableNoWrap : ""}
-                      >
-                        {label}
-                      </th>
-                    ))}
+                    {columns.map(([key, label]) => {
+                      const className = [
+                        NO_WRAP_REPORT_COLUMNS.has(key) ? styles.adminReportTableNoWrap : "",
+                        NUMERIC_REPORT_COLUMNS.has(key) ? styles.adminReportTableNumeric : "",
+                      ].filter(Boolean).join(" ");
+                      return (
+                        <th key={label} scope="col" className={className}>
+                          {label}
+                        </th>
+                      );
+                    })}
                   </tr>
                 </thead>
                 <tbody>
@@ -543,13 +630,21 @@ export default function AdminReports({ onNavigateToTab }) {
                           ? getVerificationPresentation(row.verificationCode)
                           : null;
                         const value = row[key] ?? "—";
-                        if (
-                          activeReport === "assignments" &&
-                          (key === "teacher" || key === "student")
-                        ) {
-                          const personId = key === "teacher" ? row.teacherId : row.studentId;
+                        const isPersonColumn = key === "teacher" || key === "student";
+                        const personId = activeReport === "assignments"
+                          ? (key === "teacher" ? row.teacherId : row.studentId)
+                          : value !== "Unassigned" && value !== "—";
+                        const status = ["status", "profile", "role"].includes(key)
+                          ? getReportStatusPresentation(value)
+                          : null;
+                        const cellClassName = [
+                          NO_WRAP_REPORT_COLUMNS.has(key) ? styles.adminReportTableNoWrap : "",
+                          NUMERIC_REPORT_COLUMNS.has(key) ? styles.adminReportTableNumeric : "",
+                        ].filter(Boolean).join(" ");
+
+                        if (isPersonColumn) {
                           return (
-                            <td key={key}>
+                            <td key={key} className={cellClassName}>
                               {personId ? (
                                 <span className={styles.adminReportPerson}>
                                   <span className={styles.adminReportAvatar} aria-hidden="true">
@@ -568,7 +663,7 @@ export default function AdminReports({ onNavigateToTab }) {
                         }
                         if (activeReport === "assignments" && key === "proficiency" && value !== "—") {
                           return (
-                            <td key={key}>
+                            <td key={key} className={cellClassName}>
                               <span className={`${styles.adminReportBadge} ${styles.adminReportBadgeInfo}`}>
                                 {value}
                               </span>
@@ -578,7 +673,7 @@ export default function AdminReports({ onNavigateToTab }) {
                         if (activeReport === "assignments" && key === "assignment") {
                           const isAssigned = value === "Assigned";
                           return (
-                            <td key={key}>
+                            <td key={key} className={cellClassName}>
                               <span
                                 className={`${styles.adminReportBadge} ${
                                   isAssigned ? styles.adminReportBadgeSuccess : styles.adminReportBadgeNeutral
@@ -593,10 +688,32 @@ export default function AdminReports({ onNavigateToTab }) {
                             </td>
                           );
                         }
+                        if (status && value !== "—") {
+                          return (
+                            <td key={key} className={cellClassName}>
+                              <span className={`${styles.adminReportBadge} ${status.className}`}>
+                                {status.icon && (
+                                  <i className={`bi ${status.icon}`} aria-hidden="true" />
+                                )}
+                                {status.label}
+                              </span>
+                            </td>
+                          );
+                        }
+                        if (activeReport === "library" && key === "book") {
+                          return (
+                            <td key={key} className={cellClassName}>
+                              <span className={styles.adminReportBook}>
+                                <i className="bi bi-book" aria-hidden="true" />
+                                <strong>{value}</strong>
+                              </span>
+                            </td>
+                          );
+                        }
                         return (
                           <td
                             key={key}
-                            className={NO_WRAP_REPORT_COLUMNS.has(key) ? styles.adminReportTableNoWrap : ""}
+                            className={cellClassName}
                           >
                             {verification && value !== "—" ? (
                               <span className={`${styles.adminReportBadge} ${verification.className}`}>

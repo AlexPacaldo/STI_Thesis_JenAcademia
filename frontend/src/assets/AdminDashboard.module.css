@@ -2646,6 +2646,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.adminReportTableNumeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .adminReportPerson {
   display: inline-flex;
   align-items: center;
@@ -2683,6 +2688,21 @@
 
 .adminReportEmptyPerson i {
   color: var(--primary-mid);
+}
+
+.adminReportBook {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
+}
+
+.adminReportBook i {
+  color: var(--primary-mid);
+}
+
+.adminReportBook strong {
+  font-weight: 700;
 }
 
 .adminReportBadge {
@@ -2749,11 +2769,19 @@
 }
 
 .adminReportTable tbody tr:hover {
-  background: var(--surface-soft);
+  background: var(--pill-success);
 }
 
 .adminReportTable tbody tr {
   transition: background-color 0.14s ease;
+}
+
+.adminReportTable tbody tr:nth-child(even) {
+  background: var(--surface-soft);
+}
+
+.adminReportTable tbody tr:nth-child(even):hover {
+  background: var(--pill-success);
 }
 
 .adminAssignmentTable td:first-child {
