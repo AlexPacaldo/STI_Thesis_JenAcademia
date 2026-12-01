@@ -63,6 +63,9 @@
 .availabilityRequest textarea { width: 100%; min-height: 70px; padding: 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); resize: vertical; font: inherit; }
 .availabilityReviewActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .availabilityReviewError { color: #9a3028 !important; }
+.availabilityReportNote { margin: 18px 0; color: var(--muted); line-height: 1.6; font-size: .85rem; }
+.availabilityReportGap { color: #a54431; font-weight: 700; }
+.availabilityReportDetailHeading { margin: 28px 0 12px; color: var(--primary); }
 .applicationReviewIntro { margin: 0 0 var(--space-5); color: var(--muted); line-height: 1.6; }
 .trialNotes label { color: var(--primary); font-size: 1rem; font-weight: 700; }
 .trialNotes p, .assessmentDescription, .assessmentHint p { margin: 4px 0 12px; color: var(--muted); font-size: .85rem; line-height: 1.6; }

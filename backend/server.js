@@ -1,5 +1,6 @@
 import { startGroupParticipants, shareGroupEvidence, groupRecordingConsentReady, endGroupParticipants } from "./groupClassAttendance.js";
 import { submitAvailabilityRequest, validAvailabilityTime } from "./availabilityReview.js";
+import { fetchAvailabilityReport } from "./availabilityReport.js";
 import { ensureLineSetupColumn, isLineSetupRequired } from "./lineSetup.js";
 import { createGroupClassService, ensureGroupClassSchema, registerGroupClassRoutes, groupProposalHolds, groupHoldConflict } from "./groupClasses.js";
 // server.js (ESM)
@@ -14668,6 +14669,11 @@ app.get('/api/admin/availability-requests', requireAdminSession, async (_req, re
     const [coverage] = await pool.query(`SELECT DATE_FORMAT(a.available_date, '%Y-%m-%d') AS available_date, COUNT(DISTINCT a.teacher_id) AS teachers FROM teacher_availability a JOIN users u ON u.user_id=a.teacher_id AND u.role='teacher' AND u.status='active' AND u.profile_completed=TRUE WHERE a.status='available' AND a.start_time IS NOT NULL AND a.end_time IS NOT NULL AND a.available_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 13 DAY) GROUP BY a.available_date`);
     res.json({ requests, coverage });
   } catch (error) { console.error(error); res.status(500).json({ message: 'Could not load availability reviews.' }); }
+});
+
+app.get('/api/admin/availability-report', requireAdminSession, async (_req, res) => {
+  try { res.json(await fetchAvailabilityReport(pool)); }
+  catch (error) { console.error('Availability report error:', error); res.status(500).json({ message: 'Could not load the availability report.' }); }
 });
 
 app.post('/api/admin/availability-requests/:id/review', requireAdminSession, async (req, res) => {

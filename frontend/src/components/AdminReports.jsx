@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import styles from "../assets/AdminDashboard.module.css";
 import { API_BASE_URL } from "../utils/api.js";
+import AvailabilityReport from './AvailabilityReport.jsx';
 
 const API = API_BASE_URL;
 const REPORT_TABS = [
   { id: "assignments", label: "Teacher assignments", icon: "bi-people" },
+  { id: "availability", label: "Teacher availability", icon: "bi-calendar-week" },
   { id: "classes", label: "Class activity", icon: "bi-calendar2-check" },
   { id: "engagement", label: "Student engagement", icon: "bi-person-check" },
   { id: "packages", label: "Packages", icon: "bi-box-seam" },
@@ -508,7 +510,7 @@ export default function AdminReports({ onNavigateToTab }) {
         </div>
       </header>
 
-      <section className={styles.adminReportsControls} aria-label="Report filters">
+      {activeReport !== 'availability' && <section className={styles.adminReportsControls} aria-label="Report filters">
         <label>
           <span>From</span>
           <input type="date" value={from} max={to || undefined} onChange={(event) => setFrom(event.target.value)} />
@@ -524,7 +526,7 @@ export default function AdminReports({ onNavigateToTab }) {
             account, and library reports show current data.
           </span>
         </p>
-      </section>
+      </section>}
 
       <nav className={styles.adminReportTabs} aria-label="Report type">
         {REPORT_TABS.map((tab) => (
@@ -544,7 +546,7 @@ export default function AdminReports({ onNavigateToTab }) {
         ))}
       </nav>
 
-      <section className={styles.adminReportBody} aria-labelledby="admin-report-title">
+      {activeReport === 'availability' ? <AvailabilityReport onNavigateToTab={onNavigateToTab} /> : <section className={styles.adminReportBody} aria-labelledby="admin-report-title">
         <div
           className={`${styles.adminReportHeading} ${
             activeReport === "assignments" ? styles.adminReportHeadingWithAction : ""
@@ -750,7 +752,7 @@ export default function AdminReports({ onNavigateToTab }) {
             </div>
           )
         )}
-      </section>
+      </section>}
     </div>
   );
 }
