@@ -2563,8 +2563,12 @@
 
 .adminReportHeading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(220px, 320px);
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
   align-items: center;
+}
+
+.adminReportHeadingWithAction {
+  grid-template-columns: minmax(0, 1fr) auto minmax(220px, 320px);
 }
 
 .adminReportHeading > div {

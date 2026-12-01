@@ -545,7 +545,11 @@ export default function AdminReports({ onNavigateToTab }) {
       </nav>
 
       <section className={styles.adminReportBody} aria-labelledby="admin-report-title">
-        <div className={styles.adminReportHeading}>
+        <div
+          className={`${styles.adminReportHeading} ${
+            activeReport === "assignments" ? styles.adminReportHeadingWithAction : ""
+          }`}
+        >
           <div>
             <h3 id="admin-report-title">{reportTitle}</h3>
             <p>{filteredRows.length.toLocaleString()} {filteredRows.length === 1 ? "row" : "rows"}</p>
