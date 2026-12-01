@@ -17,42 +17,42 @@ const VERIFICATION_STATUS_PRESENTATION = {
   verified: {
     label: "Verified",
     icon: "bi-check-circle-fill",
-    className: styles.adminReportVerificationSuccess,
+    className: styles.adminReportBadgeSuccess,
   },
   needs_review: {
     label: "Needs review",
     icon: "bi-exclamation-circle-fill",
-    className: styles.adminReportVerificationWarning,
+    className: styles.adminReportBadgeWarning,
   },
   not_submitted: {
     label: "Not submitted",
     icon: "bi-clock",
-    className: styles.adminReportVerificationNeutral,
+    className: styles.adminReportBadgeNeutral,
   },
   student_confirmed: {
     label: "Student confirmed",
     icon: "bi-person-check",
-    className: styles.adminReportVerificationInfo,
+    className: styles.adminReportBadgeInfo,
   },
   in_progress: {
     label: "In progress",
     icon: "bi-hourglass-split",
-    className: styles.adminReportVerificationInfo,
+    className: styles.adminReportBadgeInfo,
   },
   pending: {
     label: "Pending",
     icon: "bi-clock",
-    className: styles.adminReportVerificationNeutral,
+    className: styles.adminReportBadgeNeutral,
   },
   incomplete: {
     label: "Incomplete",
     icon: "bi-exclamation-triangle-fill",
-    className: styles.adminReportVerificationWarning,
+    className: styles.adminReportBadgeWarning,
   },
   missing: {
     label: "Missing",
     icon: "bi-inbox",
-    className: styles.adminReportVerificationNeutral,
+    className: styles.adminReportBadgeNeutral,
   },
 };
 
@@ -65,14 +65,19 @@ function getVerificationPresentation(value) {
     return {
       label: "—",
       icon: "",
-      className: styles.adminReportVerificationNeutral,
+      className: styles.adminReportBadgeNeutral,
     };
   }
   return {
     label: status.replace(/[_-]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase()),
     icon: "bi-info-circle",
-    className: styles.adminReportVerificationNeutral,
+    className: styles.adminReportBadgeNeutral,
   };
+}
+
+function getInitials(value) {
+  const parts = String(value || "").trim().split(/\s+/).filter(Boolean);
+  return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join("");
 }
 
 function toLocalDateInput(date) {
@@ -513,7 +518,9 @@ export default function AdminReports({ onNavigateToTab }) {
           filteredRows.length ? (
             <div className={styles.adminReportTableWrap}>
               <table
-                className={styles.adminReportTable}
+                className={`${styles.adminReportTable} ${
+                  activeReport === "assignments" ? styles.adminAssignmentTable : ""
+                }`}
               >
                 <thead>
                   <tr>
@@ -536,13 +543,63 @@ export default function AdminReports({ onNavigateToTab }) {
                           ? getVerificationPresentation(row.verificationCode)
                           : null;
                         const value = row[key] ?? "—";
+                        if (
+                          activeReport === "assignments" &&
+                          (key === "teacher" || key === "student")
+                        ) {
+                          const personId = key === "teacher" ? row.teacherId : row.studentId;
+                          return (
+                            <td key={key}>
+                              {personId ? (
+                                <span className={styles.adminReportPerson}>
+                                  <span className={styles.adminReportAvatar} aria-hidden="true">
+                                    {getInitials(value)}
+                                  </span>
+                                  <span className={styles.adminReportPersonName}>{value}</span>
+                                </span>
+                              ) : (
+                                <span className={styles.adminReportEmptyPerson}>
+                                  <i className="bi bi-person" aria-hidden="true" />
+                                  <span>{value}</span>
+                                </span>
+                              )}
+                            </td>
+                          );
+                        }
+                        if (activeReport === "assignments" && key === "proficiency" && value !== "—") {
+                          return (
+                            <td key={key}>
+                              <span className={`${styles.adminReportBadge} ${styles.adminReportBadgeInfo}`}>
+                                {value}
+                              </span>
+                            </td>
+                          );
+                        }
+                        if (activeReport === "assignments" && key === "assignment") {
+                          const isAssigned = value === "Assigned";
+                          return (
+                            <td key={key}>
+                              <span
+                                className={`${styles.adminReportBadge} ${
+                                  isAssigned ? styles.adminReportBadgeSuccess : styles.adminReportBadgeNeutral
+                                }`}
+                              >
+                                <i
+                                  className={`bi ${isAssigned ? "bi-check-circle-fill" : "bi-dash-circle"}`}
+                                  aria-hidden="true"
+                                />
+                                {value}
+                              </span>
+                            </td>
+                          );
+                        }
                         return (
                           <td
                             key={key}
                             className={NO_WRAP_REPORT_COLUMNS.has(key) ? styles.adminReportTableNoWrap : ""}
                           >
                             {verification && value !== "—" ? (
-                              <span className={`${styles.adminReportVerification} ${verification.className}`}>
+                              <span className={`${styles.adminReportBadge} ${verification.className}`}>
                                 {verification.icon && (
                                   <i className={`bi ${verification.icon}`} aria-hidden="true" />
                                 )}

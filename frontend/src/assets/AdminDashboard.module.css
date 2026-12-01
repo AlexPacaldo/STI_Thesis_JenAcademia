@@ -2625,8 +2625,9 @@
   width: 100%;
   overflow: auto;
   border: 1px solid var(--border-mid);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
 }
 
 .adminReportTable {
@@ -2636,12 +2637,55 @@
   text-align: left;
 }
 
+.adminAssignmentTable {
+  min-width: 840px;
+}
+
 .adminReportTableNoWrap {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.adminReportVerification {
+.adminReportPerson {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.adminReportAvatar {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  color: var(--primary);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.adminReportPersonName {
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.adminReportEmptyPerson {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.adminReportEmptyPerson i {
+  color: var(--primary-mid);
+}
+
+.adminReportBadge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2655,23 +2699,23 @@
   white-space: nowrap;
 }
 
-.adminReportVerificationSuccess {
+.adminReportBadgeSuccess {
   background: var(--pill-success);
   color: var(--text-success);
 }
 
-.adminReportVerificationWarning {
+.adminReportBadgeWarning {
   background: var(--pill-warn);
   color: var(--text-warn);
 }
 
-.adminReportVerificationInfo {
+.adminReportBadgeInfo {
   border-color: var(--border-mid);
   background: var(--surface-soft);
   color: var(--primary);
 }
 
-.adminReportVerificationNeutral {
+.adminReportBadgeNeutral {
   border-color: var(--border-mid);
   background: var(--surface-soft);
   color: var(--text-mid);
@@ -2679,9 +2723,10 @@
 
 .adminReportTable th,
 .adminReportTable td {
-  padding: 11px 13px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--border-mid);
   font-size: 0.82rem;
+  line-height: 1.4;
   vertical-align: middle;
 }
 
@@ -2705,6 +2750,14 @@
 
 .adminReportTable tbody tr:hover {
   background: var(--surface-soft);
+}
+
+.adminReportTable tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+.adminAssignmentTable td:first-child {
+  font-weight: 700;
 }
 
 .adminReportError,
