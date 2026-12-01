@@ -2636,10 +2636,45 @@
   text-align: left;
 }
 
-.adminClassReportTable th:nth-child(-n + 2),
-.adminClassReportTable td:nth-child(-n + 2) {
+.adminReportTableNoWrap {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.adminReportVerification {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.adminReportVerificationSuccess {
+  background: var(--pill-success);
+  color: var(--text-success);
+}
+
+.adminReportVerificationWarning {
+  background: var(--pill-warn);
+  color: var(--text-warn);
+}
+
+.adminReportVerificationInfo {
+  border-color: var(--border-mid);
+  background: var(--surface-soft);
+  color: var(--primary);
+}
+
+.adminReportVerificationNeutral {
+  border-color: var(--border-mid);
+  background: var(--surface-soft);
+  color: var(--text-mid);
 }
 
 .adminReportTable th,

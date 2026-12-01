@@ -12,6 +12,68 @@ const REPORT_TABS = [
   { id: "accounts", label: "Accounts", icon: "bi-person-lines-fill" },
   { id: "library", label: "Learning library", icon: "bi-book" },
 ];
+const NO_WRAP_REPORT_COLUMNS = new Set(["date", "time", "expires", "created"]);
+const VERIFICATION_STATUS_PRESENTATION = {
+  verified: {
+    label: "Verified",
+    icon: "bi-check-circle-fill",
+    className: styles.adminReportVerificationSuccess,
+  },
+  needs_review: {
+    label: "Needs review",
+    icon: "bi-exclamation-circle-fill",
+    className: styles.adminReportVerificationWarning,
+  },
+  not_submitted: {
+    label: "Not submitted",
+    icon: "bi-clock",
+    className: styles.adminReportVerificationNeutral,
+  },
+  student_confirmed: {
+    label: "Student confirmed",
+    icon: "bi-person-check",
+    className: styles.adminReportVerificationInfo,
+  },
+  in_progress: {
+    label: "In progress",
+    icon: "bi-hourglass-split",
+    className: styles.adminReportVerificationInfo,
+  },
+  pending: {
+    label: "Pending",
+    icon: "bi-clock",
+    className: styles.adminReportVerificationNeutral,
+  },
+  incomplete: {
+    label: "Incomplete",
+    icon: "bi-exclamation-triangle-fill",
+    className: styles.adminReportVerificationWarning,
+  },
+  missing: {
+    label: "Missing",
+    icon: "bi-inbox",
+    className: styles.adminReportVerificationNeutral,
+  },
+};
+
+function getVerificationPresentation(value) {
+  const status = String(value || "").trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(VERIFICATION_STATUS_PRESENTATION, status)) {
+    return VERIFICATION_STATUS_PRESENTATION[status];
+  }
+  if (!status) {
+    return {
+      label: "—",
+      icon: "",
+      className: styles.adminReportVerificationNeutral,
+    };
+  }
+  return {
+    label: status.replace(/[_-]+/g, " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase()),
+    icon: "bi-info-circle",
+    className: styles.adminReportVerificationNeutral,
+  };
+}
 
 function toLocalDateInput(date) {
   const year = date.getFullYear();
@@ -68,7 +130,8 @@ function getReportRows(reportId, reports) {
       teacher: row.teacher_name,
       student: row.student_name,
       status: row.status,
-      verification: row.verification_status,
+      verification: getVerificationPresentation(row.verification_status).label,
+      verificationCode: row.verification_status,
     }));
   }
   if (reportId === "engagement") {
@@ -450,19 +513,45 @@ export default function AdminReports({ onNavigateToTab }) {
           filteredRows.length ? (
             <div className={styles.adminReportTableWrap}>
               <table
-                className={`${styles.adminReportTable} ${
-                  activeReport === "classes" ? styles.adminClassReportTable : ""
-                }`}
+                className={styles.adminReportTable}
               >
                 <thead>
-                  <tr>{columns.map(([, label]) => <th key={label} scope="col">{label}</th>)}</tr>
+                  <tr>
+                    {columns.map(([key, label]) => (
+                      <th
+                        key={label}
+                        scope="col"
+                        className={NO_WRAP_REPORT_COLUMNS.has(key) ? styles.adminReportTableNoWrap : ""}
+                      >
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
                 </thead>
                 <tbody>
                   {filteredRows.map((row, index) => (
                     <tr key={`${row.studentId || row.teacherId || row.student || row.book || row.date || "row"}-${index}`}>
-                      {columns.map(([key]) => (
-                        <td key={key}>{row[key] ?? "—"}</td>
-                      ))}
+                      {columns.map(([key]) => {
+                        const verification = key === "verification"
+                          ? getVerificationPresentation(row.verificationCode)
+                          : null;
+                        const value = row[key] ?? "—";
+                        return (
+                          <td
+                            key={key}
+                            className={NO_WRAP_REPORT_COLUMNS.has(key) ? styles.adminReportTableNoWrap : ""}
+                          >
+                            {verification && value !== "—" ? (
+                              <span className={`${styles.adminReportVerification} ${verification.className}`}>
+                                {verification.icon && (
+                                  <i className={`bi ${verification.icon}`} aria-hidden="true" />
+                                )}
+                                {value}
+                              </span>
+                            ) : value}
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
