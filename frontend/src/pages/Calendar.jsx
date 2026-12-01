@@ -756,7 +756,7 @@ function AvailabilityAvailabilities({
 
                     {record.has_booked_class ? (
                       <div className={cal.availNote}>
-                        You can edit this day. Existing classes stay reserved. Availability cannot be deleted while a class is booked.
+                        Changes are reviewed by an administrator. Existing classes stay reserved, and booked days must be resolved before approval.
                       </div>
                     ) : null}
 
@@ -1609,6 +1609,13 @@ export default function Calendar({ classesUsed = 0, classesLimit = 20, teacherId
   const [availabilityStatus, setAvailabilityStatus] = useState("available"); // "available" or "unavailable"
   const [availabilityError, setAvailabilityError] = useState("");
   const [isSubmittingAvailability, setIsSubmittingAvailability] = useState(false);
+  const [availabilityRequests, setAvailabilityRequests] = useState([]);
+  const [availabilityRequestsError, setAvailabilityRequestsError] = useState('');
+  const loadAvailabilityRequests = async () => {
+    try { const {data} = await axios.get(`${API}/api/calendar/availability-requests`); setAvailabilityRequests(data.requests || []); setAvailabilityRequestsError(''); }
+    catch { setAvailabilityRequestsError('Could not load your availability requests.'); }
+  };
+  useEffect(() => { if (setAvailabilityMode && localRole === 'teacher') loadAvailabilityRequests(); }, [setAvailabilityMode, localRole, calendarRefreshToken]);
   const [availabilityConfirmOpen, setAvailabilityConfirmOpen] = useState(false);
   const [availabilityApplyMode, setAvailabilityApplyMode] = useState("single");
   const [bulkAvailabilityWeekdays, setBulkAvailabilityWeekdays] = useState([1, 2, 3, 4, 5]);
@@ -3367,8 +3374,8 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
       const skippedCount = Number(bulkResult?.skipped_dates?.length || 0);
       notify(
         isBulkMode
-          ? `Availability applied to ${savedCount} date${savedCount === 1 ? "" : "s"}${skippedCount ? `; ${skippedCount} skipped` : ""}.`
-          : "Availability updated successfully",
+          ? `Submitted ${savedCount} date${savedCount === 1 ? "" : "s"} for review${skippedCount ? `; ${skippedCount} skipped` : ""}.`
+          : "Availability submitted for admin review.",
         "success"
       );
       setAvailabilityConfirmOpen(false);
@@ -3380,6 +3387,7 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
       setAvailabilityDate(viewerTodayKey);
       // The teacher is not editing a day any more.
       setEditingAvailability(null);
+      loadAvailabilityRequests();
       triggerCalendarRefresh();
       loadTeacherAvailabilityForMonth();
       loadTeacherAvailabilityForWindow();
@@ -3423,9 +3431,9 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
     setConfirmAction({
       type: "delete-availability",
       recordId,
-      title: "Delete availability?",
-      message: "Are you sure you want to delete this availability record?",
-      confirmLabel: "Delete",
+      title: "Request removal?",
+      message: "Your current availability stays active until an administrator approves this request.",
+      confirmLabel: "Request removal",
     });
   };
 
@@ -3437,7 +3445,8 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
     if (action.type === "delete-availability") {
       try {
         await axios.delete(`${API}/api/calendar/availability/${action.recordId}`);
-        notify("Availability deleted successfully", "success");
+        notify("Removal submitted for admin review.", "success");
+        loadAvailabilityRequests();
         triggerCalendarRefresh();
         loadTeacherAvailabilityForMonth();
         const y = year;
@@ -8544,6 +8553,8 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
                     ) : (
                     <div className={cal.dialogBody}>
 
+                      <div className={cal.info}><strong>Admin review</strong><p>New times and changes are sent for approval. Your current approved availability remains active until then.</p>{availabilityRequestsError && <p role="alert">{availabilityRequestsError}</p>}{availabilityRequests.filter(request => request.review_status !== 'approved').map(request => <p key={request.request_id}><strong>{request.available_date}</strong> · {request.status === 'available' ? `${request.start_time}–${request.end_time}` : 'Unavailable'} · {request.review_status === 'pending' ? 'Pending review' : 'Changes requested'}{request.review_note ? ` — ${request.review_note}` : ''}</p>)}</div>
+
                       {editingAvailability && (
                         /* The teacher has to know they are changing a day and
                            not adding one, or the save reads as "add this day"
@@ -8833,7 +8844,7 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
                             ? "Saving..."
                             : editingAvailability
                               ? "Save changes"
-                              : "Save Availability"}
+                              : "Submit for approval"}
                         </button>
                       </div>
 
@@ -9042,7 +9053,7 @@ const stream = openSseStream(`${API}/api/calendar/stream/${localUserId}`, { reco
                   boxShadow: "0 8px 20px rgba(38, 66, 59, 0.22)",
                 }}
               >
-                {isSubmittingAvailability ? "Saving..." : "Save Availability"}
+                {isSubmittingAvailability ? "Submitting..." : "Submit for approval"}
               </button>
             </div>
           </div>

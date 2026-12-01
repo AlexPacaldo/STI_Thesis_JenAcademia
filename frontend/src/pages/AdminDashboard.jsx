@@ -59,6 +59,7 @@ const ADMIN_TABS = [
   "contracts",
   "reviews",
   "teacherCourses",
+  "availabilityReview",
   "applications",
   "createTeacher",
   "createStudent",
@@ -435,6 +436,25 @@ export default function AdminDashboard() {
   const matchingRequestRef = useRef(0);
   const [matchError, setMatchError] = useState("");
   const [applications, setApplications] = useState([]);
+  const [availabilityReviews, setAvailabilityReviews] = useState([]);
+  const [availabilityCoverage, setAvailabilityCoverage] = useState(null);
+  const [availabilityReviewError, setAvailabilityReviewError] = useState('');
+  const [availabilityReviewBusy, setAvailabilityReviewBusy] = useState(false);
+  const [availabilityNotes, setAvailabilityNotes] = useState({});
+  async function loadAvailabilityReviews() {
+    setAvailabilityReviewError('');
+    try { const {data} = await axios.get(`${API}/api/admin/availability-requests`); setAvailabilityReviews(data.requests || []); setAvailabilityCoverage(data.coverage || []); }
+    catch { setAvailabilityCoverage(null); setAvailabilityReviewError('Could not load availability requests. Please try again.'); }
+  }
+  useEffect(() => { if (active === 'availabilityReview') loadAvailabilityReviews(); }, [active]);
+  async function reviewAvailability(request, decision) {
+    const note = availabilityNotes[request.request_id] || '';
+    if (decision === 'request_change' && !note.trim()) { setAvailabilityReviewError('Enter a reason before requesting a change.'); return; }
+    setAvailabilityReviewBusy(true); setAvailabilityReviewError('');
+    try { await axios.post(`${API}/api/admin/availability-requests/${request.request_id}/review`, {decision, note, version:request.version}); notify(decision === 'approve' ? 'Availability approved.' : 'Change requested.', 'success'); await loadAvailabilityReviews(); }
+    catch (error) { setAvailabilityReviewError(error.response?.data?.message || 'Could not review this request.'); }
+    finally { setAvailabilityReviewBusy(false); }
+  }
   const [studentReviewStep, setStudentReviewStep] = useState(0);
   const [teacherReviewStep, setTeacherReviewStep] = useState(0);
   const [applicationsLoading, setApplicationsLoading] = useState(false);
@@ -3179,6 +3199,12 @@ export default function AdminDashboard() {
           </section>
         )}
 
+        {active === 'availabilityReview' && <section className={styles.availabilityReviewPage}>
+          <div className={styles.applicationSectionHead}><div><span className={styles.applicationEyebrow}>SCHEDULE COVERAGE</span><h2>Teacher availability</h2><p>Review proposed schedules before students can book them.</p></div><button type="button" className={styles.secondaryBtn} onClick={loadAvailabilityReviews}>Refresh</button></div>
+          {availabilityReviewError && <p role="alert" className={styles.availabilityReviewError}>{availabilityReviewError}</p>}
+          <section className={styles.availabilityReviewCard}><h3>Coverage over the next 14 days</h3><p>Approved availability grouped by teacher local date. Check individual hours and time zones when assessing coverage.</p><div className={styles.availabilityCoverageGrid}>{availabilityCoverage && Array.from({length:14}, (_, i) => { const d = new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+i); const date = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; const count = Number(availabilityCoverage.find(item => item.available_date === date)?.teachers || 0); return <div key={date}><strong>{d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</strong><span>{count ? `${count} teacher${count === 1 ? '' : 's'}` : 'No approved times'}</span></div>; })}</div></section>
+          <section className={styles.availabilityReviewCard}><h3>Pending requests <span>({availabilityReviews.length})</span></h3><p>Changes to an approved day leave its current schedule in place until approved. Days with booked classes require those bookings to be resolved first.</p>{!availabilityReviews.length ? <p>No requests waiting for review.</p> : <div className={styles.availabilityRequestList}>{availabilityReviews.map(item => <article key={item.request_id} className={styles.availabilityRequest}><div><strong>{item.first_name} {item.last_name}</strong><p>{item.available_date} · {item.status === 'available' ? `${item.start_time}–${item.end_time}` : 'Unavailable'} · {item.timezone || 'Asia/Manila'}{item.break_start && item.break_end ? ` · Break ${item.break_start}–${item.break_end}` : ''}</p><p>Currently approved: {item.current_status === 'available' ? `${item.current_start}–${item.current_end}` : item.current_status === 'unavailable' ? 'Unavailable' : 'No approved schedule'}</p>{Number(item.booked_count) > 0 && <p role="status">{item.booked_count} scheduled class(es) on this day{item.booked_times ? ` at ${item.booked_times}` : ""}. Resolve them before approval.</p>}</div><label>Reason for requested changes<textarea value={availabilityNotes[item.request_id] || ''} maxLength={500} onChange={e => setAvailabilityNotes(previous => ({...previous,[item.request_id]:e.target.value}))} placeholder="Explain what coverage is needed" /></label><div className={styles.availabilityReviewActions}><button type="button" className={styles.secondaryBtn} disabled={availabilityReviewBusy} onClick={() => reviewAvailability(item, 'request_change')}>Request a change</button><button type="button" className={styles.primary} disabled={availabilityReviewBusy || Number(item.booked_count)>0} onClick={() => reviewAvailability(item, 'approve')}>Approve</button></div></article>)}</div>}</section>
+        </section>}
         {((active === 'createTeacher' && applicationId?.role !== 'teacher') || (active === 'createStudent' && applicationId?.role !== 'student')) && (
           <section className={styles.applicationStart}>
             <div className={styles.applicationStartIcon} aria-hidden="true"><i className="bi bi-person-lines-fill" /></div>

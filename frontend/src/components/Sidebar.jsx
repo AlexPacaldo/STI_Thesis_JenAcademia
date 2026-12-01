@@ -121,6 +121,7 @@ function Sidebar({ isMobileOpen = false, onClose }) {
       { to: "/AdminDashboard?tab=contracts", label: "Contracts", icon: "bi-folder-check" },
       { to: "/AdminDashboard?tab=reviews", label: "Contract reviews", icon: "bi-star-fill" },
       { to: "/AdminDashboard?tab=teacherCourses", label: "Teacher Courses", icon: "bi-people" },
+      { to: "/AdminDashboard?tab=availabilityReview", label: "Availability", icon: "bi-calendar-check" },
       { to: "/AdminDashboard?tab=applications", label: "Applications", icon: "bi-person-lines-fill" },
       ...(user?.isSuperAdmin ? [{ to: "/AdminDashboard?tab=createAdmin", label: "Create Admin", icon: "bi-person-plus" }] : []),
       { to: "/AdminDashboard?tab=archive", label: "Account Management", icon: "bi-person-gear" },

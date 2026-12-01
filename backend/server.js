@@ -1,4 +1,5 @@
 import { startGroupParticipants, shareGroupEvidence, groupRecordingConsentReady, endGroupParticipants } from "./groupClassAttendance.js";
+import { submitAvailabilityRequest, validAvailabilityTime } from "./availabilityReview.js";
 import { ensureLineSetupColumn, isLineSetupRequired } from "./lineSetup.js";
 import { createGroupClassService, ensureGroupClassSchema, registerGroupClassRoutes, groupProposalHolds, groupHoldConflict } from "./groupClasses.js";
 // server.js (ESM)
@@ -3750,6 +3751,17 @@ const SCHEMA_STEPS = [
   ["user archive audit columns", ensureUserArchiveColumns],
   ["super admin flag", ensureSuperAdminColumn],
   ["teacher courses table", ensureTeacherCoursesTable],
+  ["availability review requests", async () => { await pool.query(`CREATE TABLE IF NOT EXISTS teacher_availability_requests (
+    request_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    teacher_id INT NOT NULL, available_date DATE NOT NULL,
+    status VARCHAR(16) NOT NULL, start_time TIME NULL, end_time TIME NULL,
+    break_start TIME NULL, break_end TIME NULL,
+    review_status VARCHAR(20) NOT NULL DEFAULT 'pending', review_note VARCHAR(500) NULL, version INT NOT NULL DEFAULT 1,
+    reviewed_by INT NULL, reviewed_at DATETIME NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY teacher_request_date (teacher_id, available_date),
+    KEY pending_requests (review_status, available_date)
+  ) ENGINE=InnoDB`); if (!(await columnExists('teacher_availability_requests', 'version'))) await pool.query('ALTER TABLE teacher_availability_requests ADD COLUMN version INT NOT NULL DEFAULT 1'); }],
   ["expire finished packages", expireFinishedPackages],
   ["delete past teacher availability", deletePastTeacherAvailability],
 ];
@@ -8419,42 +8431,8 @@ app.get("/api/calendar/teacher-availability", requireSession, requireTeacherAvai
 
 // Set teacher availability for a date
 app.post("/api/calendar/teacher-availability", requireSession, requireBodyIdentity("teacher_id"), async (req, res) => {
-  try {
-    const { teacher_id, available_date, status } = req.body;
-    
-    if (!teacher_id || !available_date || !status) {
-      return res.status(400).json({ message: "Missing required fields" });
-    }
-
-    const [teacherRows] = await pool.query(
-      `SELECT user_id
-       FROM users
-       WHERE user_id = ?
-         AND role = 'teacher'
-         AND status = 'active'
-         AND profile_completed = TRUE
-       LIMIT 1`,
-      [teacher_id]
-    );
-
-    if (!teacherRows.length) {
-      return res.status(400).json({ message: "Teacher account must be active and complete before setting availability." });
-    }
-
-    await pool.query(
-      `INSERT INTO teacher_availability (teacher_id, available_date, status)
-       VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE status = ?`,
-      [teacher_id, available_date, status, status]
-    );
-
-    res.json({ message: "Availability updated successfully" });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Error updating availability" });
-  }
+  return res.status(410).json({ message: 'Use the availability manager to submit a schedule for approval.' });
 });
-
 const groupClassService = createGroupClassService({
   pool, instant: zonedWallClockToInstant, encrypt: encryptNullableText,
   meetingLink: generateJitsiMeetingLink, broadcast: broadcastCalendarChange,
@@ -14673,6 +14651,59 @@ app.get("/api/calendar/teacher-availability-record", requireSession, requireTeac
   }
 });
 
+app.get('/api/calendar/availability-requests', requireSession, async (req, res) => {
+  if (req.session.role !== 'teacher') return res.status(403).json({ message: 'Teacher access required.' });
+  try {
+    const [requests] = await pool.query(`SELECT request_id, DATE_FORMAT(available_date, '%Y-%m-%d') AS available_date, status, TIME_FORMAT(start_time, '%H:%i') AS start_time, TIME_FORMAT(end_time, '%H:%i') AS end_time, review_status, review_note FROM teacher_availability_requests WHERE teacher_id=? AND available_date >= CURDATE() ORDER BY available_date LIMIT 200`, [req.session.userId]);
+    res.json({ requests });
+  } catch (error) { console.error(error); res.status(500).json({ message: 'Could not load availability requests.' }); }
+});
+
+app.get('/api/admin/availability-requests', requireAdminSession, async (_req, res) => {
+  try {
+    const [requests] = await pool.query(`SELECT r.request_id, r.version, r.teacher_id, DATE_FORMAT(r.available_date, '%Y-%m-%d') AS available_date, r.status, TIME_FORMAT(r.start_time, '%H:%i') AS start_time, TIME_FORMAT(r.end_time, '%H:%i') AS end_time, TIME_FORMAT(r.break_start, '%H:%i') AS break_start, TIME_FORMAT(r.break_end, '%H:%i') AS break_end, u.first_name, u.last_name, u.timezone, a.status AS current_status, TIME_FORMAT(a.start_time, '%H:%i') AS current_start, TIME_FORMAT(a.end_time, '%H:%i') AS current_end,
+      (SELECT COUNT(*) FROM classes c WHERE c.teacher_id=r.teacher_id AND c.scheduled_date=r.available_date AND c.status='scheduled') AS booked_count,
+      (SELECT GROUP_CONCAT(TIME_FORMAT(c.start_time, '%H:%i') ORDER BY c.start_time SEPARATOR ', ') FROM classes c WHERE c.teacher_id=r.teacher_id AND c.scheduled_date=r.available_date AND c.status='scheduled') AS booked_times
+      FROM teacher_availability_requests r JOIN users u ON u.user_id=r.teacher_id LEFT JOIN teacher_availability a ON a.teacher_id=r.teacher_id AND a.available_date=r.available_date WHERE r.review_status='pending' ORDER BY r.available_date, u.first_name LIMIT 500`);
+    const [coverage] = await pool.query(`SELECT DATE_FORMAT(a.available_date, '%Y-%m-%d') AS available_date, COUNT(DISTINCT a.teacher_id) AS teachers FROM teacher_availability a JOIN users u ON u.user_id=a.teacher_id AND u.role='teacher' AND u.status='active' AND u.profile_completed=TRUE WHERE a.status='available' AND a.start_time IS NOT NULL AND a.end_time IS NOT NULL AND a.available_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 13 DAY) GROUP BY a.available_date`);
+    res.json({ requests, coverage });
+  } catch (error) { console.error(error); res.status(500).json({ message: 'Could not load availability reviews.' }); }
+});
+
+app.post('/api/admin/availability-requests/:id/review', requireAdminSession, async (req, res) => {
+  const { decision, note, version } = req.body || {};
+  if (!['approve', 'request_change'].includes(decision) || !Number.isInteger(Number(version)) || Number(version) < 1 || (decision === 'request_change' && (typeof note !== 'string' || !note.trim() || note.length > 500))) return res.status(400).json({ message: 'Check the request and provide a reason when requesting a change.' });
+  const db = await pool.getConnection();
+  try {
+    await db.beginTransaction();
+    const [initial] = await db.query('SELECT teacher_id FROM teacher_availability_requests WHERE request_id=?', [req.params.id]);
+    if (!initial.length) { await db.rollback(); return res.status(404).json({ message: 'Request not found.' }); }
+    const [teachers] = await db.query("SELECT user_id, role, status, profile_completed FROM users WHERE user_id=? FOR UPDATE", [initial[0].teacher_id]);
+    const [rows] = await db.query("SELECT *, DATE_FORMAT(available_date, '%Y-%m-%d') AS date_key FROM teacher_availability_requests WHERE request_id=? FOR UPDATE", [req.params.id]);
+    const request = rows[0];
+    if (!request || request.review_status !== 'pending' || Number(request.version) !== Number(version)) { await db.rollback(); return res.status(409).json({ message: 'This request has changed. Refresh the list before reviewing it.' }); }
+    let notifiedStudents = [];
+    if (decision === 'approve') {
+      if (!teachers.length || teachers[0].role !== 'teacher' || teachers[0].status !== 'active' || !teachers[0].profile_completed) { await db.rollback(); return res.status(409).json({ message: 'This teacher must be active and have completed setup before availability can be approved.' }); }
+      if (request.date_key < new Date().toISOString().slice(0, 10)) { await db.rollback(); return res.status(400).json({ message: 'This date has passed; request a new schedule.' }); }
+      await db.query('SELECT availability_id FROM teacher_availability WHERE teacher_id=? AND available_date=? FOR UPDATE', [request.teacher_id, request.date_key]);
+      const [bookings] = await db.query("SELECT class_id FROM classes WHERE teacher_id=? AND scheduled_date=? AND status='scheduled' LIMIT 1 FOR UPDATE", [request.teacher_id, request.date_key]);
+      if (bookings.length) { await db.rollback(); return res.status(409).json({ message: 'This day has an existing class. Resolve the booking before changing availability.' }); }
+      await db.query(`INSERT INTO teacher_availability (teacher_id, available_date, status, start_time, end_time, break_start, break_end) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE status=VALUES(status), start_time=VALUES(start_time), end_time=VALUES(end_time), break_start=VALUES(break_start), break_end=VALUES(break_end), updated_at=CURRENT_TIMESTAMP`, [request.teacher_id, request.date_key, request.status, request.start_time, request.end_time, request.break_start, request.break_end]);
+      const [students] = await db.query("SELECT u.user_id FROM student_profiles sp JOIN users u ON u.user_id=sp.user_id WHERE sp.assigned_teacher_id=? AND u.role='student' AND u.status='active' AND u.profile_completed=TRUE", [request.teacher_id]);
+      notifiedStudents = students.map(student => student.user_id);
+      if (students.length) await db.query(`INSERT INTO notifications (user_id, type, title, message, related_type, action_url) VALUES ${students.map(() => "(?, 'announcement', ?, ?, 'teacher_availability', '/Calendar')").join(', ')}`, students.flatMap(student => [student.user_id, encryptNullableText('Teacher availability updated'), encryptNullableText(`Your teacher's approved availability for ${request.date_key} has changed. Check the calendar for available times.`)]));
+    }
+    await db.query("UPDATE teacher_availability_requests SET review_status=?, review_note=?, reviewed_by=?, reviewed_at=NOW() WHERE request_id=?", [decision === 'approve' ? 'approved' : 'changes_requested', decision === 'request_change' ? note.trim() : null, req.session.userId, req.params.id]);
+    await db.query("INSERT INTO notifications (user_id, type, title, message, related_id, related_type, action_url) VALUES (?, 'general', ?, ?, ?, 'teacher_availability', '/Calendar')", [request.teacher_id, encryptNullableText(decision === 'approve' ? 'Availability approved' : 'Availability change requested'), encryptNullableText(decision === 'approve' ? `Your availability for ${request.date_key} was approved.` : `Please review your availability for ${request.date_key}: ${note.trim()}`), request.request_id]);
+    await db.commit();
+    broadcastCalendarChange([request.teacher_id, ...notifiedStudents], 'availability-changed', { teacher_id: request.teacher_id, available_date: request.date_key });
+    res.json({ message: decision === 'approve' ? 'Availability approved.' : 'Changes requested.' });
+  } catch (error) { await db.rollback(); console.error(error); res.status(500).json({ message: 'Could not review availability.' }); }
+  finally { db.release(); }
+});
+
 // Set teacher availability with validation
 app.post("/api/calendar/set-availability", requireSession, requireBodyIdentity("teacher_id"), async (req, res) => {
   const connection = await pool.getConnection();
@@ -14684,6 +14715,7 @@ app.post("/api/calendar/set-availability", requireSession, requireBodyIdentity("
     if (!teacher_id || !available_date || !status) {
       return res.status(400).json({ message: "Missing required fields" });
     }
+    if (!['available', 'unavailable'].includes(status) || !/^\d{4}-\d{2}-\d{2}$/.test(available_date) || (status === 'available' && (!validAvailabilityTime(start_time) || !validAvailabilityTime(end_time) || ((break_start || break_end) && (!validAvailabilityTime(break_start) || !validAvailabilityTime(break_end)))))) return res.status(400).json({ message: 'Enter a valid date and availability time.' });
 
     const [teacherRows] = await connection.query(
       `SELECT user_id
@@ -14705,6 +14737,7 @@ app.post("/api/calendar/set-availability", requireSession, requireBodyIdentity("
     // Parse date without timezone issues (YYYY-MM-DD format)
     const [selYear, selMonth, selDay] = available_date.split('-').map(Number);
     const selectedDate = new Date(selYear, selMonth - 1, selDay, 0, 0, 0, 0);
+    if (selectedDate.getFullYear() !== selYear || selectedDate.getMonth() !== selMonth - 1 || selectedDate.getDate() !== selDay) return res.status(400).json({ message: 'Enter a valid date.' });
     const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0, 0, 0);
     
     if (selectedDate < todayMidnight) {
@@ -14774,86 +14807,10 @@ app.post("/api/calendar/set-availability", requireSession, requireBodyIdentity("
       }
     }
 
-    // Availability controls future bookings; existing classes remain reserved.
-    // Insert or update availability
-    const [result] = await connection.query(
-      `INSERT INTO teacher_availability (teacher_id, available_date, status, start_time, end_time, break_start, break_end)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE status = ?, start_time = ?, end_time = ?, break_start = ?, break_end = ?, updated_at = CURRENT_TIMESTAMP`,
-      [teacher_id, available_date, status, start_time || null, end_time || null, break_start || null, break_end || null, status, start_time || null, end_time || null, break_start || null, break_end || null]
-    );
-
-    const [availabilityRows] = await connection.query(
-      `SELECT availability_id
-       FROM teacher_availability
-       WHERE teacher_id = ? AND available_date = ?
-       LIMIT 1`,
-      [teacher_id, available_date]
-    );
-
-    const availabilityId = availabilityRows[0]?.availability_id || result.insertId || null;
-
-    const [notificationTeacherRows] = await connection.query(
-      `SELECT first_name, last_name, timezone
-       FROM users
-       WHERE user_id = ?
-       LIMIT 1`,
-      [teacher_id]
-    );
-
-    const teacherName = notificationTeacherRows.length
-      ? `${notificationTeacherRows[0].first_name || ""} ${notificationTeacherRows[0].last_name || ""}`.trim() || "Your teacher"
-      : "Your teacher";
-
-    const [studentRows] = await connection.query(
-      `SELECT u.user_id
-       FROM student_profiles sp
-       JOIN users u ON u.user_id = sp.user_id
-       WHERE sp.assigned_teacher_id = ?
-         AND u.role = 'student'
-         AND u.status = 'active'
-         AND u.profile_completed = TRUE`,
-      [teacher_id]
-    );
-
-    if (studentRows.length) {
-      const notificationTitle = status === "available"
-        ? "Teacher Availability Updated"
-        : "Teacher Availability Changed";
-      const notificationMessage = status === "available"
-        ? `${teacherName} is available on ${humanDate(available_date)} from ${humanTime(start_time)} to ${humanTime(end_time)} (${notificationTeacherRows[0]?.timezone || "Asia/Manila"}).${break_start && break_end ? ` Break: ${humanTime(break_start)} to ${humanTime(break_end)}.` : ""}`
-        : `${teacherName} marked ${humanDate(available_date)} as unavailable.`;
-      const actionUrl = availabilityId
-        ? `/Calendar?view=availability&availabilityId=${encodeURIComponent(availabilityId)}`
-        : `/Calendar?view=availability&availabilityDate=${encodeURIComponent(available_date)}`;
-
-      await connection.query(
-        `INSERT INTO notifications (user_id, type, title, message, related_id, related_type, action_url)
-         VALUES ${studentRows.map(() => "(?, 'announcement', ?, ?, ?, 'teacher_availability', ?)").join(", ")}`,
-        studentRows.flatMap((student) => [
-          student.user_id,
-          encryptNullableText(notificationTitle),
-          encryptNullableText(notificationMessage),
-          availabilityId,
-          actionUrl,
-        ])
-      );
-    }
-
+    await submitAvailabilityRequest(connection, teacher_id, available_date, status, start_time, end_time, break_start, break_end);
     await connection.commit();
     committed = true;
-    broadcastCalendarChange([teacher_id, ...studentRows.map((student) => student.user_id)], "availability-changed", {
-      availability_id: availabilityId,
-      teacher_id,
-      available_date,
-      status,
-      start_time: start_time || null,
-      end_time: end_time || null,
-      break_start: break_start || null,
-      break_end: break_end || null,
-    });
-
-    res.json({ message: "Availability updated successfully", id: result.insertId });
+    res.json({ message: 'Availability submitted for admin review.' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Error setting availability" });
@@ -14891,6 +14848,7 @@ app.post("/api/calendar/set-availability-bulk", requireSession, requireBodyIdent
     if (!["available", "unavailable"].includes(status)) {
       return res.status(400).json({ message: "Invalid availability status" });
     }
+    if (status === 'available' && (!validAvailabilityTime(start_time) || !validAvailabilityTime(end_time) || ((break_start || break_end) && (!validAvailabilityTime(break_start) || !validAvailabilityTime(break_end))))) return res.status(400).json({ message: 'Enter valid availability and break times.' });
 
     const [teacherRows] = await connection.query(
       `SELECT user_id, first_name, last_name, timezone
@@ -14974,74 +14932,13 @@ app.post("/api/calendar/set-availability-bulk", requireSession, requireBodyIdent
         }
       }
 
-      await connection.query(
-        `INSERT INTO teacher_availability (teacher_id, available_date, status, start_time, end_time, break_start, break_end)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE status = ?, start_time = ?, end_time = ?, break_start = ?, break_end = ?, updated_at = CURRENT_TIMESTAMP`,
-        [
-          teacher_id,
-          availableDate,
-          status,
-          status === "available" ? normalizeTimeKey(start_time) : null,
-          status === "available" ? normalizeTimeKey(end_time) : null,
-          status === "available" ? normalizeTimeKey(break_start) : null,
-          status === "available" ? normalizeTimeKey(break_end) : null,
-          status,
-          status === "available" ? normalizeTimeKey(start_time) : null,
-          status === "available" ? normalizeTimeKey(end_time) : null,
-          status === "available" ? normalizeTimeKey(break_start) : null,
-          status === "available" ? normalizeTimeKey(break_end) : null,
-        ]
-      );
+      await submitAvailabilityRequest(connection, teacher_id, availableDate, status, normalizeTimeKey(start_time), normalizeTimeKey(end_time), normalizeTimeKey(break_start), normalizeTimeKey(break_end));
       savedDates.push(availableDate);
-    }
-
-    const [studentRows] = await connection.query(
-      `SELECT u.user_id
-       FROM student_profiles sp
-       JOIN users u ON u.user_id = sp.user_id
-       WHERE sp.assigned_teacher_id = ?
-         AND u.role = 'student'
-         AND u.status = 'active'
-         AND u.profile_completed = TRUE`,
-      [teacher_id]
-    );
-
-    if (savedDates.length && studentRows.length) {
-      const teacherName = `${teacherRows[0].first_name || ""} ${teacherRows[0].last_name || ""}`.trim() || "Your teacher";
-      const monthName = new Date(selectedYear, selectedMonth - 1, 1).toLocaleString("default", { month: "long" });
-      const notificationTitle = "Teacher Availability Updated";
-      const notificationMessage = status === "available"
-        ? `${teacherName} updated availability for ${savedDates.length} date${savedDates.length === 1 ? "" : "s"} in ${monthName} ${selectedYear} from ${humanTime(start_time)} to ${humanTime(end_time)} (${teacherRows[0].timezone || "Asia/Manila"}).${break_start && break_end ? ` Break: ${humanTime(break_start)} to ${humanTime(break_end)}.` : ""}\nDates: ${savedDates.map(date => humanDate(date)).join(", ")}.`
-        : `${teacherName} marked ${savedDates.length} date${savedDates.length === 1 ? "" : "s"} unavailable in ${monthName} ${selectedYear}.`;
-      const actionUrl = `/Calendar?view=availability&availabilityDate=${encodeURIComponent(savedDates[0])}`;
-
-      await connection.query(
-        `INSERT INTO notifications (user_id, type, title, message, related_id, related_type, action_url)
-         VALUES ${studentRows.map(() => "(?, 'announcement', ?, ?, NULL, 'teacher_availability', ?)").join(", ")}`,
-        studentRows.flatMap((student) => [
-          student.user_id,
-          encryptNullableText(notificationTitle),
-          encryptNullableText(notificationMessage),
-          actionUrl,
-        ])
-      );
     }
 
     await connection.commit();
     committed = true;
-    broadcastCalendarChange([teacher_id, ...studentRows.map((student) => student.user_id)], "availability-changed", {
-      teacher_id,
-      status,
-      saved_dates: savedDates,
-      skipped_dates: skippedDates,
-    });
-
-    res.json({
-      message: "Bulk availability updated successfully",
-      saved_dates: savedDates,
-      skipped_dates: skippedDates,
-    });
+    res.json({ message: 'Availability submitted for admin review.', saved_dates: savedDates, skipped_dates: skippedDates });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Error setting bulk availability" });
@@ -15075,50 +14972,11 @@ app.delete("/api/calendar/availability/:availability_id", requireSession, requir
       `SELECT user_id FROM users WHERE user_id = ? FOR UPDATE`, [teacher_id]
     );
 
-    const [bookedClasses] = await connection.query(
-      `SELECT class_id FROM classes
-       WHERE teacher_id = ? AND scheduled_date = ? AND status = 'scheduled'
-       LIMIT 1 FOR UPDATE`,
-      [teacher_id, available_date]
-    );
+    await submitAvailabilityRequest(connection, teacher_id, available_date, 'unavailable', null, null, null, null);
+    await connection.commit();
+    committed = true;
+    return res.json({ message: 'Removal submitted for admin review.' });
 
-    if (bookedClasses.length > 0) {
-      return res.status(409).json({ message: "Cannot delete availability: a student has a booked class on this day." });
-    }
-
-    const [result] = await connection.query(
-      `DELETE FROM teacher_availability WHERE availability_id = ?`,
-      [availability_id]
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "Availability record not found" });
-    }
-
-    if (availabilityRows.length) {
-      const { teacher_id, available_date } = availabilityRows[0];
-      const [studentRows] = await connection.query(
-        `SELECT u.user_id
-         FROM student_profiles sp
-         JOIN users u ON u.user_id = sp.user_id
-         WHERE sp.assigned_teacher_id = ?
-           AND u.role = 'student'
-           AND u.status = 'active'
-           AND u.profile_completed = TRUE`,
-        [teacher_id]
-      );
-
-      await connection.commit();
-      committed = true;
-      broadcastCalendarChange([teacher_id, ...studentRows.map((student) => student.user_id)], "availability-changed", {
-        availability_id,
-        teacher_id,
-        available_date,
-        status: "deleted",
-      });
-    }
-
-    res.json({ message: "Availability deleted successfully" });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Error deleting availability" });

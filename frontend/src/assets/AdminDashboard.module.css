@@ -48,6 +48,21 @@
 .applicationSummary dl { margin: 0; gap: var(--space-4); }
 .applicationSummary dt { color: var(--muted); font-size: .75rem; font-weight: 600; }
 .applicationSummary dd { margin: 4px 0 0; color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.availabilityReviewPage { max-width: 1200px; margin: 0 auto; display: grid; gap: 24px; }
+.availabilityReviewPage h2 { margin: 5px 0; color: var(--primary); }
+.availabilityReviewPage p { color: var(--muted); line-height: 1.5; }
+.availabilityReviewCard { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 24px; }
+.availabilityReviewCard h3 { color: var(--primary); margin: 0; }
+.availabilityCoverageGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; }
+.availabilityCoverageGrid > div { display: grid; gap: 5px; padding: 12px; background: var(--surface-soft); border-radius: var(--radius-sm); font-size: .85rem; }
+.availabilityCoverageGrid span { color: var(--muted); }
+.availabilityRequestList { display: grid; gap: 12px; }
+.availabilityRequest { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.availabilityRequest p { margin: 6px 0; }
+.availabilityRequest label { display: grid; gap: 6px; font-size: .85rem; font-weight: 600; }
+.availabilityRequest textarea { width: 100%; min-height: 70px; padding: 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); resize: vertical; font: inherit; }
+.availabilityReviewActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.availabilityReviewError { color: #9a3028 !important; }
 .applicationReviewIntro { margin: 0 0 var(--space-5); color: var(--muted); line-height: 1.6; }
 .trialNotes label { color: var(--primary); font-size: 1rem; font-weight: 700; }
 .trialNotes p, .assessmentDescription, .assessmentHint p { margin: 4px 0 12px; color: var(--muted); font-size: .85rem; line-height: 1.6; }
