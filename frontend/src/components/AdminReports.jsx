@@ -34,27 +34,6 @@ function formatDate(value) {
   return new Date(year, month - 1, day).toLocaleDateString();
 }
 
-function escapeCsv(value) {
-  const raw = String(value ?? "");
-  const text = typeof value === "string" && /^\s*[=+\-@]/.test(raw) ? `'${raw}` : raw;
-  return `"${text.replace(/"/g, '""')}"`;
-}
-
-function downloadCsv(filename, headers, rows) {
-  const csv = [
-    headers.map(escapeCsv).join(","),
-    ...rows.map((row) => row.map(escapeCsv).join(",")),
-  ].join("\r\n");
-  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 function buildAssignments(reports) {
   const assignedRows = (reports?.assignments || []).map((row) => ({
     teacher: row.teacher_name || "Teacher",
@@ -358,18 +337,6 @@ export default function AdminReports({ onNavigateToTab }) {
   const summary = getSummary(activeReport, reports);
   const reportTitle = REPORT_TABS.find((item) => item.id === activeReport)?.label || "Reports";
 
-  function exportCurrentReport() {
-    const headers = columns.map(([, label]) => label);
-    const values = filteredRows.map((row) =>
-      columns.map(([key, , format]) => (format ? format(row[key]) : row[key] ?? ""))
-    );
-    downloadCsv(
-      `admin-${activeReport}-${from}-to-${to}.csv`,
-      headers,
-      values
-    );
-  }
-
   return (
     <div className={styles.adminReports}>
       <header className={styles.adminReportsHeader}>
@@ -378,15 +345,6 @@ export default function AdminReports({ onNavigateToTab }) {
           <h2>Admin Reports</h2>
           <p>Explore teacher assignments, class activity, student engagement, packages, accounts, and learning resources.</p>
         </div>
-        <button
-          type="button"
-          className={styles.adminReportExport}
-          onClick={exportCurrentReport}
-          disabled={loading || Boolean(error) || filteredRows.length === 0}
-        >
-          <i className="bi bi-download" aria-hidden="true" />
-          Export CSV
-        </button>
       </header>
 
       <section className={styles.adminReportsControls} aria-label="Report filters">
